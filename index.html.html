@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Move Through — Conosci le città muovendoti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ════════════════════════════════════════════
+   TOKENS
+════════════════════════════════════════════ */
+:root {
+  --stone:    #F5F2EC;
+  --sand:     #EDE8DF;
+  --linen:    #E4DDD0;
+  --bark:     #C8BEA8;
+  --taupe:    #8C8276;
+  --ink:      #2A2620;
+  --ink-soft: #3D3830;
+
+  --sage:       #6A8C6A;
+  --sage-light: #8EAF8E;
+  --sage-pale:  #C4D9C4;
+  --moss:       #4A6B4A;
+  --moss-deep:  #2E4A2E;
+  --fern:       #D8E8D4;
+
+  --border:     rgba(42,38,32,0.10);
+  --border-light: rgba(42,38,32,0.06);
+
+  --serif: 'Libre Baskerville', Georgia, serif;
+  --sans:  'DM Sans', sans-serif;
+}
+
+/* ════════════════════════════════════════════
+   RESET & BASE
+════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body {
+  background: var(--stone);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+::selection { background: var(--sage-pale); color: var(--moss-deep); }
+
+/* ════════════════════════════════════════════
+   PAGE SYSTEM
+════════════════════════════════════════════ */
+.page { display: none; min-height: 100vh; }
+.page.active { display: block; animation: softIn .45s ease forwards; }
+@keyframes softIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ════════════════════════════════════════════
+   NAVIGATION
+════════════════════════════════════════════ */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 300;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 3rem; height: 60px;
+  background: rgba(245,242,236,0.96);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-light);
+  transition: border-color .3s;
+}
+nav.scrolled { border-bottom-color: var(--border); }
+.nav-wordmark {
+  font-family: var(--serif); font-size: .9rem; font-weight: 400;
+  letter-spacing: .18em; text-transform: uppercase;
+  color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.nav-wordmark em { font-style: normal; color: var(--moss); }
+.nav-links { display: flex; align-items: center; gap: 2.5rem; list-style: none; }
+.nav-links a {
+  font-size: .78rem; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--taupe); text-decoration: none; cursor: pointer;
+  transition: color .2s; position: relative;
+}
+.nav-links a::after {
+  content: ''; position: absolute; bottom: -2px; left: 0; right: 100%;
+  height: 1px; background: var(--sage); transition: right .3s;
+}
+.nav-links a:hover, .nav-links a.active { color: var(--ink); }
+.nav-links a:hover::after, .nav-links a.active::after { right: 0; }
+.nav-access {
+  font-size: .75rem; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--stone); background: var(--moss);
+  padding: .55rem 1.3rem; cursor: pointer; border: none;
+  font-family: var(--sans); transition: background .2s;
+}
+.nav-access:hover { background: var(--moss-deep); }
+
+/* ════════════════════════════════════════════
+   TYPOGRAPHY
+════════════════════════════════════════════ */
+.label {
+  font-size: .68rem; letter-spacing: .24em; text-transform: uppercase;
+  color: var(--sage); display: flex; align-items: center; gap: .75rem;
+  margin-bottom: 1.5rem;
+}
+.label::before { content: ''; width: 20px; height: 1px; background: var(--sage-light); display: block; }
+h1.serif-xl {
+  font-family: var(--serif); font-size: clamp(3rem, 5.5vw, 5.5rem);
+  font-weight: 400; line-height: 1.08; letter-spacing: -.02em;
+}
+h2.serif-lg {
+  font-family: var(--serif); font-size: clamp(2rem, 3.5vw, 3.2rem);
+  font-weight: 400; line-height: 1.15; letter-spacing: -.01em;
+}
+h3.serif-md {
+  font-family: var(--serif); font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 400; line-height: 1.25; letter-spacing: -.005em;
+}
+h4.serif-sm {
+  font-family: var(--serif); font-size: 1.2rem;
+  font-weight: 400; line-height: 1.3;
+}
+.prose {
+  font-size: 1.02rem; color: var(--ink-soft);
+  line-height: 1.85; max-width: 58ch;
+}
+.prose-wide { max-width: 72ch; }
+.italic { font-style: italic; }
+.sage-text { color: var(--sage); }
+.moss-text { color: var(--moss); }
+
+/* ════════════════════════════════════════════
+   LAYOUT
+════════════════════════════════════════════ */
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 3rem; }
+.section { padding: 7rem 0; }
+.section-tight { padding: 5rem 0; }
+.divider { border: none; border-top: 1px solid var(--border-light); }
+
+/* REVEAL */
+.r { opacity: 0; transform: translateY(22px); transition: opacity .7s ease, transform .7s ease; }
+.r.in { opacity: 1; transform: none; }
+.r.d1 { transition-delay: .1s; } .r.d2 { transition-delay: .2s; }
+.r.d3 { transition-delay: .3s; } .r.d4 { transition-delay: .4s; }
+
+/* ════════════════════════════════════════════
+   BUTTONS
+════════════════════════════════════════════ */
+.btn-moss {
+  display: inline-flex; align-items: center; gap: .5rem;
+  font-family: var(--sans); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--stone); background: var(--moss);
+  padding: .85rem 1.8rem; cursor: pointer; border: none;
+  transition: background .2s, transform .15s;
+}
+.btn-moss:hover { background: var(--moss-deep); transform: translateY(-1px); }
+.btn-outline {
+  display: inline-flex; align-items: center; gap: .5rem;
+  font-family: var(--sans); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--moss); background: transparent;
+  border: 1px solid var(--sage); padding: .85rem 1.8rem; cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.btn-outline:hover { background: var(--fern); }
+.btn-ghost {
+  font-family: var(--sans); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--taupe); background: none; border: none;
+  border-bottom: 1px solid var(--bark); padding-bottom: 2px;
+  cursor: pointer; transition: color .2s, border-color .2s;
+}
+.btn-ghost:hover { color: var(--ink); border-color: var(--ink); }
+
+/* ════════════════════════════════════════════
+   HOME — HERO
+════════════════════════════════════════════ */
+.hero {
+  min-height: 100vh; display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-top: 60px; overflow: hidden;
+}
+.hero-left {
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 5rem 3rem 5rem;
+  background: var(--stone); position: relative;
+}
+/* Topographic lines bg */
+.hero-topo {
+  position: absolute; inset: 0; overflow: hidden; opacity: .12; pointer-events: none;
+}
+.hero-topo svg { width: 100%; height: 100%; }
+.topo-line { stroke: var(--sage); stroke-width: .8; fill: none; }
+.hero-content { position: relative; z-index: 2; }
+.hero-pretitle {
+  font-size: .68rem; letter-spacing: .26em; text-transform: uppercase;
+  color: var(--sage); margin-bottom: 2rem; display: flex; align-items: center; gap: .75rem;
+  animation: fadeUp .8s ease .3s both;
+}
+.hero-pretitle::before { content: ''; width: 24px; height: 1px; background: var(--sage-light); display: block; }
+.hero h1.serif-xl { animation: fadeUp .9s ease .5s both; margin-bottom: 2.5rem; }
+.hero-em { color: var(--taupe); display: block; }
+.hero-desc {
+  font-family: var(--serif); font-style: italic;
+  font-size: 1.1rem; color: var(--taupe); line-height: 1.7; max-width: 38ch;
+  margin-bottom: 3rem; animation: fadeUp .9s ease .7s both;
+}
+.hero-actions { display: flex; gap: 1rem; flex-wrap: wrap; animation: fadeUp .8s ease .85s both; }
+
+.hero-right {
+  background: var(--moss-deep); position: relative; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end; padding: 3rem;
+}
+/* Image placeholder */
+.hero-img-ph {
+  position: absolute; inset: 0;
+  background: linear-gradient(160deg, #2e4a2e 0%, #1a2e1a 60%, #0d1a0d 100%);
+}
+.hero-img-ph::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(14,26,14,.9) 0%, transparent 60%);
+}
+/* Keyword hint for real implementation */
+.img-keyword {
+  position: absolute; bottom: 1.5rem; right: 1.5rem; z-index: 3;
+  font-size: .6rem; letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(245,242,236,.25); font-family: var(--sans);
+}
+.hero-img-caption {
+  position: relative; z-index: 3;
+  font-family: var(--serif); font-style: italic;
+  font-size: .95rem; color: rgba(245,242,236,.55); line-height: 1.6;
+  border-left: 2px solid var(--sage); padding-left: 1rem;
+  animation: fadeIn 1.2s ease 1s both;
+}
+.hero-scroll {
+  position: absolute; bottom: 3rem; left: 50%;
+  transform: translateX(-50%); z-index: 3;
+  display: flex; flex-direction: column; align-items: center; gap: .4rem;
+  animation: fadeIn 1.5s ease 1.4s both;
+}
+.hero-scroll-line {
+  width: 1px; height: 44px;
+  background: linear-gradient(to bottom, transparent, rgba(245,242,236,.4));
+  animation: scrollPulse 2s ease-in-out infinite;
+}
+.hero-scroll-text {
+  font-size: .58rem; letter-spacing: .22em; text-transform: uppercase;
+  color: rgba(245,242,236,.3);
+}
+@keyframes scrollPulse { 0%,100%{opacity:.3;transform:scaleY(.5)} 50%{opacity:1;transform:scaleY(1)} }
+
+/* ════════════════════════════════════════════
+   HOME — STATEMENT
+════════════════════════════════════════════ */
+.statement-section {
+  background: var(--moss-deep); color: var(--stone);
+  padding: 6rem 3rem;
+}
+.statement-inner { max-width: 1120px; margin: 0 auto; }
+.statement-text {
+  font-family: var(--serif); font-size: clamp(1.5rem, 2.8vw, 2.4rem);
+  font-weight: 400; line-height: 1.55; letter-spacing: -.005em;
+  max-width: 72ch;
+}
+.statement-text em { font-style: italic; color: var(--sage-light); }
+
+/* ════════════════════════════════════════════
+   HOME — PRINCIPLES
+════════════════════════════════════════════ */
+.principles-section { background: var(--sand); }
+.principles-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 1px; background: var(--border); margin-top: 4rem;
+  border: 1px solid var(--border);
+}
+.principle {
+  background: var(--sand); padding: 2.5rem;
+  transition: background .25s;
+}
+.principle:hover { background: var(--stone); }
+.p-num { font-size: .62rem; letter-spacing: .2em; color: var(--sage); margin-bottom: 1rem; display: block; }
+.p-title {
+  font-family: var(--serif); font-size: 1.15rem; color: var(--ink);
+  margin-bottom: .6rem; line-height: 1.3;
+}
+.p-body { font-size: .88rem; color: var(--taupe); line-height: 1.7; }
+
+/* ════════════════════════════════════════════
+   HOME — MOVEMENT TYPES
+════════════════════════════════════════════ */
+.movement-section { background: var(--stone); }
+.movement-row {
+  display: flex; gap: 1px; background: var(--border);
+  overflow-x: auto; scrollbar-width: none; margin-top: 3.5rem;
+  border: 1px solid var(--border);
+}
+.movement-row::-webkit-scrollbar { display: none; }
+.move-item {
+  flex: 0 0 200px; background: var(--stone); padding: 2rem 1.75rem;
+  cursor: default; transition: background .2s, flex .35s;
+  position: relative;
+}
+.move-item:hover { background: var(--fern); flex: 0 0 260px; }
+.move-icon { font-size: 1.4rem; margin-bottom: 1rem; display: block; }
+.move-name { font-family: var(--serif); font-size: 1rem; color: var(--ink); margin-bottom: .4rem; }
+.move-desc { font-size: .8rem; color: var(--taupe); line-height: 1.6; }
+.move-cities {
+  font-size: .62rem; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--sage); margin-top: .9rem;
+}
+
+/* ════════════════════════════════════════════
+   HOME — FEATURED
+════════════════════════════════════════════ */
+.featured-section { background: var(--linen); }
+.featured-grid { display: grid; grid-template-columns: 5fr 4fr; gap: 0; align-items: stretch; margin-top: 4rem; border: 1px solid var(--border); }
+.featured-img-block { position: relative; min-height: 520px; overflow: hidden; background: #2e4a2e; }
+.featured-img-inner {
+  position: absolute; inset: 0;
+  background: linear-gradient(160deg,#3a5e3a 0%,#1e3020 70%);
+}
+.featured-img-inner::after {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(to right, rgba(42,38,32,.15), rgba(42,38,32,0));
+}
+.featured-img-label {
+  position: absolute; bottom: 2rem; left: 2rem; z-index: 2;
+  font-size: .6rem; letter-spacing: .16em; text-transform: uppercase;
+  color: rgba(245,242,236,.35); font-family: var(--sans);
+}
+/* Topo overlay */
+.feat-topo { position: absolute; inset: 0; opacity: .1; pointer-events: none; }
+.feat-topo svg { width: 100%; height: 100%; }
+.feat-line { stroke: var(--sage-light); stroke-width: .7; fill: none; }
+.featured-text-block { padding: 4rem 3.5rem; background: var(--stone); display: flex; flex-direction: column; justify-content: center; }
+.featured-subtitle {
+  font-family: var(--serif); font-style: italic;
+  font-size: 1rem; color: var(--taupe); margin-bottom: 1.5rem;
+}
+.featured-body { font-size: .95rem; color: var(--taupe); line-height: 1.85; margin-bottom: 2.5rem; max-width: 42ch; }
+.featured-exp-preview { margin-top: 2rem; }
+.fep-label {
+  font-size: .62rem; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--sage); margin-bottom: .75rem;
+}
+.fep-list { border-top: 1px solid var(--border-light); }
+.fep-item {
+  display: flex; align-items: center; gap: 1rem;
+  padding: .85rem 0; border-bottom: 1px solid var(--border-light);
+  cursor: pointer; transition: padding-left .2s;
+}
+.fep-item:hover { padding-left: .5rem; }
+.fep-cat {
+  font-size: .62rem; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--sage); min-width: 80px;
+}
+.fep-name { font-family: var(--serif); font-size: 1rem; color: var(--ink); flex: 1; }
+.fep-arr { color: var(--bark); font-size: .8rem; opacity: 0; transition: opacity .2s; }
+.fep-item:hover .fep-arr { opacity: 1; }
+
+/* ════════════════════════════════════════════
+   HOME — TESTIMONIALS
+════════════════════════════════════════════ */
+.voices-section { background: var(--stone); }
+.voices-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 2.5rem; margin-top: 4rem; }
+.voice-card { padding: 2.5rem; background: var(--sand); border: 1px solid var(--border-light); }
+.voice-text {
+  font-family: var(--serif); font-style: italic;
+  font-size: 1.05rem; color: var(--ink-soft); line-height: 1.7;
+  margin-bottom: 1.25rem;
+}
+.voice-attr { font-size: .75rem; color: var(--taupe); }
+
+/* ════════════════════════════════════════════
+   HOME — ENGAGEMENT TRACES
+════════════════════════════════════════════ */
+.traces-section { background: var(--fern); }
+.traces-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 5rem; align-items: center; }
+.traces-text {}
+.traces-text h3.serif-md { margin-bottom: 1.5rem; }
+.traces-text .prose { margin-bottom: 2rem; }
+.traces-visual { padding: 3rem; background: var(--stone); border: 1px solid var(--border); }
+.trace-log { display: flex; flex-direction: column; gap: 1px; background: var(--border); }
+.trace-entry {
+  display: flex; align-items: flex-start; gap: 1.25rem;
+  padding: 1.25rem; background: var(--stone);
+}
+.trace-city {
+  font-family: var(--serif); font-size: 1rem; color: var(--ink);
+  min-width: 80px;
+}
+.trace-desc { font-size: .82rem; color: var(--taupe); line-height: 1.6; font-style: italic; font-family: var(--serif); }
+.trace-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--sage); flex-shrink: 0; margin-top: 5px;
+}
+
+/* ════════════════════════════════════════════
+   DESTINATIONS PAGE
+════════════════════════════════════════════ */
+#page-destinations { background: var(--stone); }
+.dest-hero {
+  min-height: 50vh; display: flex; align-items: flex-end;
+  padding: 0 3rem 5rem; padding-top: 60px;
+  background: linear-gradient(160deg, #e8e4da 0%, var(--stone) 100%);
+  border-bottom: 1px solid var(--border-light);
+}
+.dest-hero-inner { max-width: 1120px; width: 100%; margin: 0 auto; }
+
+/* MAP SECTION */
+.map-section { background: var(--sand); padding: 0; }
+.map-layout { display: grid; grid-template-columns: 1fr 400px; min-height: 88vh; }
+.map-col {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  padding: 4rem; overflow: hidden;
+  background: linear-gradient(160deg, #dfe8df 0%, #cfd8cf 100%);
+}
+.map-col::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 40% 55%, rgba(106,140,106,.15), transparent 65%);
+}
+.italy-svg-wrap { position: relative; z-index: 1; width: 100%; max-width: 360px; }
+
+/* SVG Italy styles */
+.cdot { cursor: pointer; }
+.cdot .pulse { fill: none; stroke-width: .8; animation: cityPulse 2.6s ease-in-out infinite; }
+.cdot .core { fill: var(--moss); transition: all .3s; filter: drop-shadow(0 0 3px rgba(74,107,74,.7)); }
+.cdot .clabel {
+  font-family: var(--sans); font-size: 8.5px; letter-spacing: .05em;
+  fill: var(--ink-soft); pointer-events: none; transition: fill .25s;
+}
+.cdot:hover .core, .cdot.lit .core { fill: var(--sage-light); r: 8; filter: drop-shadow(0 0 10px rgba(142,175,142,.9)); }
+.cdot:hover .clabel, .cdot.lit .clabel { fill: var(--moss-deep); font-weight: 500; }
+.cdot:hover .pulse, .cdot.lit .pulse { stroke: rgba(142,175,142,.5); }
+@keyframes cityPulse { 0%{transform:scale(1);opacity:.7} 50%{transform:scale(2.4);opacity:0} 100%{transform:scale(1);opacity:.7} }
+.cdot:nth-child(2) .pulse { animation-delay: .3s; }
+.cdot:nth-child(3) .pulse { animation-delay: .6s; }
+.cdot:nth-child(4) .pulse { animation-delay: .9s; }
+.cdot:nth-child(5) .pulse { animation-delay: .15s; }
+.cdot:nth-child(6) .pulse { animation-delay: .5s; }
+.cdot:nth-child(7) .pulse { animation-delay: .8s; }
+.cdot:nth-child(8) .pulse { animation-delay: .25s; }
+.cdot:nth-child(9) .pulse { animation-delay: .7s; }
+.cdot:nth-child(10) .pulse { animation-delay: 1.1s; }
+
+/* CITY PANEL */
+.city-panel {
+  border-left: 1px solid rgba(42,38,32,.08);
+  background: var(--stone); overflow-y: auto; max-height: 88vh;
+  display: flex; flex-direction: column;
+}
+.panel-top {
+  padding: 2rem 2rem 1.5rem; border-bottom: 1px solid var(--border-light);
+  position: sticky; top: 0; background: var(--stone); z-index: 1;
+}
+.panel-top p { font-size: .82rem; color: var(--taupe); line-height: 1.65; margin-top: .5rem; }
+.city-row {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 1.1rem 2rem; border-bottom: 1px solid var(--border-light);
+  cursor: pointer; transition: background .18s; position: relative;
+}
+.city-row::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: var(--sage); transform: scaleY(0); transition: transform .2s;
+}
+.city-row:hover { background: var(--fern); }
+.city-row:hover::before, .city-row.lit::before { transform: scaleY(1); }
+.city-row.lit { background: rgba(196,217,196,.2); }
+.cr-num { font-size: .65rem; letter-spacing: .12em; color: var(--bark); width: 22px; flex-shrink: 0; }
+.cr-body { flex: 1; }
+.cr-region { font-size: .6rem; letter-spacing: .16em; text-transform: uppercase; color: var(--sage); margin-bottom: 2px; }
+.cr-name { font-family: var(--serif); font-size: 1.2rem; color: var(--ink-soft); transition: color .2s; }
+.city-row:hover .cr-name, .city-row.lit .cr-name { color: var(--moss-deep); }
+.cr-modes { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+.cr-mode { font-size: .58rem; padding: 1px 7px; border: 1px solid var(--sage-pale); color: var(--sage); border-radius: 20px; }
+.cr-arr { font-size: .85rem; color: var(--bark); transition: all .2s; }
+.city-row:hover .cr-arr, .city-row.lit .cr-arr { color: var(--moss); transform: translateX(3px); }
+
+/* CITIES CARD GRID */
+.cities-grid-section { background: var(--stone); padding: 6rem 0; }
+.cities-grid {
+  display: grid; grid-template-columns: repeat(5,1fr);
+  gap: 1px; background: var(--border); margin-top: 3rem;
+  border: 1px solid var(--border);
+}
+.city-card {
+  background: var(--stone); cursor: pointer; overflow: hidden;
+  display: flex; flex-direction: column; transition: background .22s;
+}
+.city-card:hover { background: var(--fern); }
+.city-card-vis {
+  height: 160px; position: relative; overflow: hidden;
+}
+.city-card-vis-inner {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-end; padding: 1rem;
+}
+.city-card-ph-label {
+  font-size: .55rem; letter-spacing: .12em; text-transform: uppercase;
+  color: rgba(245,242,236,.3); font-family: var(--sans);
+}
+.city-card-body { padding: 1.25rem 1.5rem 1rem; flex: 1; display: flex; flex-direction: column; }
+.city-card-region { font-size: .58rem; letter-spacing: .16em; text-transform: uppercase; color: var(--sage); margin-bottom: .3rem; }
+.city-card-name { font-family: var(--serif); font-size: 1.4rem; color: var(--ink); line-height: 1; margin-bottom: .4rem; }
+.city-card-line { font-size: .78rem; color: var(--taupe); line-height: 1.55; flex: 1; }
+.city-card-foot {
+  padding: .7rem 1.5rem; border-top: 1px solid var(--border-light);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.city-card-exp { font-size: .65rem; color: var(--taupe); }
+.city-card-cta {
+  font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--sage); opacity: 0; transform: translateX(-4px); transition: all .2s;
+}
+.city-card:hover .city-card-cta { opacity: 1; transform: translateX(0); }
+
+/* ════════════════════════════════════════════
+   CITY PAGE
+════════════════════════════════════════════ */
+#page-city { background: var(--stone); }
+.city-hero-section {
+  min-height: 55vh; display: grid; grid-template-columns: 1fr 1fr;
+  padding-top: 60px; border-bottom: 1px solid var(--border-light);
+}
+.city-hero-left {
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 4rem 3rem 4rem; background: var(--stone);
+}
+.city-back {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-size: .72rem; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--taupe); background: none; border: none; cursor: pointer;
+  margin-bottom: 3rem; transition: color .2s; font-family: var(--sans);
+}
+.city-back:hover { color: var(--moss); }
+.city-hero-region { font-size: .68rem; letter-spacing: .24em; text-transform: uppercase; color: var(--sage); margin-bottom: .5rem; }
+.city-hero-tagline { font-family: var(--serif); font-style: italic; font-size: 1rem; color: var(--taupe); margin-top: .75rem; max-width: 44ch; line-height: 1.65; }
+.city-hero-modes { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: 1.75rem; }
+.city-mode-pill {
+  font-size: .62rem; letter-spacing: .08em;
+  border: 1px solid var(--sage-pale); color: var(--sage);
+  padding: 4px 12px; border-radius: 20px;
+}
+.city-hero-right {
+  position: relative; overflow: hidden;
+  background: linear-gradient(160deg, #3a5e3a 0%, #1e3020 100%);
+}
+.city-hero-right-inner { position: absolute; inset: 0; }
+.city-hero-keyword {
+  position: absolute; bottom: 1.5rem; right: 1.5rem; z-index: 2;
+  font-size: .6rem; letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(245,242,236,.25);
+}
+.city-hero-topo { position: absolute; inset: 0; opacity: .12; pointer-events: none; }
+.city-hero-topo svg { width: 100%; height: 100%; }
+
+/* EXPERIENCES */
+.experiences-section { padding: 6rem 0; background: var(--stone); }
+.exp-wrap { max-width: 1120px; margin: 0 auto; padding: 0 3rem; }
+.experiences-intro { max-width: 56ch; margin-bottom: 4rem; }
+.experiences-intro p { font-size: .95rem; color: var(--taupe); line-height: 1.85; margin-top: 1rem; }
+
+.exp-accordion { display: flex; flex-direction: column; gap: 1px; background: var(--border); border: 1px solid var(--border); }
+.exp-card { background: var(--stone); transition: background .2s; }
+.exp-card.open { background: var(--sand); }
+.exp-header {
+  display: grid; grid-template-columns: 56px 1fr auto;
+  align-items: center; padding: 1.75rem 2rem;
+  cursor: pointer; gap: 1.5rem;
+}
+.exp-n { font-family: var(--serif); font-size: 2rem; color: var(--bark); font-weight: 400; line-height: 1; }
+.exp-card.open .exp-n { color: var(--sage); }
+.exp-head-right { display: flex; align-items: center; gap: .75rem; }
+.exp-cat-badge {
+  font-size: .6rem; letter-spacing: .14em; text-transform: uppercase;
+  border: 1px solid var(--border); color: var(--taupe);
+  padding: 3px 10px; border-radius: 20px; white-space: nowrap;
+}
+.exp-card.open .exp-cat-badge { border-color: var(--sage-pale); color: var(--sage); }
+.exp-chev { font-size: .7rem; color: var(--bark); transition: transform .3s, color .2s; flex-shrink: 0; }
+.exp-card.open .exp-chev { transform: rotate(180deg); color: var(--sage); }
+
+/* EXPERIENCE BODY */
+.exp-body { display: none; border-top: 1px solid var(--border-light); }
+.exp-card.open .exp-body { display: block; }
+
+/* ── COGNITIVE ORDER ── */
+.exp-layout { display: grid; grid-template-columns: 1fr 1fr; }
+
+/* LEFT: narrative */
+.exp-narrative { padding: 3rem 2.5rem; border-right: 1px solid var(--border-light); }
+.exp-main-title {
+  font-family: var(--serif); font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 400; line-height: 1.2; color: var(--ink); margin-bottom: .5rem;
+}
+.exp-narrative-subtitle {
+  font-family: var(--serif); font-style: italic;
+  font-size: 1rem; color: var(--taupe); margin-bottom: .3rem; line-height: 1.5;
+}
+.exp-category-label {
+  font-size: .62rem; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--sage); display: flex; align-items: center; gap: .5rem;
+  margin-bottom: 2rem; margin-top: .25rem;
+}
+.exp-category-label::before { content: ''; width: 14px; height: 1px; background: var(--sage-light); display: block; }
+.exp-narrative-text {
+  font-size: .97rem; color: var(--ink-soft); line-height: 1.9; margin-bottom: 2rem;
+}
+
+/* Audio moment */
+.exp-audio-moment {
+  margin: 0 0 2rem;
+  padding: 1.25rem 1.5rem;
+  background: rgba(106,140,106,.07);
+  border-left: 2px solid var(--sage-light);
+}
+.exp-audio-label {
+  font-size: .6rem; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--sage); margin-bottom: .6rem;
+  display: flex; align-items: center; gap: .75rem;
+}
+.exp-audio-bars { display: flex; align-items: center; gap: 2px; height: 12px; }
+.ab { width: 2px; background: var(--sage-light); border-radius: 1px; animation: abWave 1.5s ease-in-out infinite; }
+.ab:nth-child(1){height:4px;animation-delay:0s}
+.ab:nth-child(2){height:9px;animation-delay:.15s}
+.ab:nth-child(3){height:6px;animation-delay:.3s}
+.ab:nth-child(4){height:12px;animation-delay:.08s}
+.ab:nth-child(5){height:7px;animation-delay:.22s}
+.ab:nth-child(6){height:11px;animation-delay:.05s}
+.ab:nth-child(7){height:4px;animation-delay:.38s}
+@keyframes abWave { 0%,100%{transform:scaleY(.35);opacity:.35} 50%{transform:scaleY(1);opacity:.8} }
+.exp-audio-text {
+  font-family: var(--serif); font-style: italic;
+  font-size: 1rem; color: var(--ink-soft); line-height: 1.65;
+}
+
+/* Practical notes (low emphasis) */
+.exp-practical {
+  margin-top: 0; padding: 1.25rem 1.5rem;
+  background: rgba(42,38,32,.03);
+  border: 1px solid var(--border-light);
+  margin-bottom: 2rem;
+}
+.exp-practical-label {
+  font-size: .6rem; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--bark); margin-bottom: .75rem;
+}
+.exp-practical-row {
+  display: flex; gap: 2.5rem; flex-wrap: wrap;
+}
+.exp-prac-item { }
+.exp-prac-key { font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; color: var(--bark); margin-bottom: .15rem; }
+.exp-prac-val { font-family: var(--serif); font-size: .95rem; color: var(--taupe); }
+
+/* PAUSE section */
+.exp-pause-section { margin-bottom: 2rem; }
+.exp-pause-label {
+  font-size: .62rem; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--sage); margin-bottom: 1rem;
+  display: flex; align-items: center; gap: .75rem;
+}
+.exp-pause-label::before { content: ''; width: 14px; height: 1px; background: var(--sage-light); display: block; }
+.pause-list { display: flex; flex-direction: column; gap: 1px; background: var(--border-light); border: 1px solid var(--border-light); }
+.pause-item {
+  padding: 1rem 1.25rem; background: var(--stone);
+  display: flex; gap: 1rem; align-items: flex-start;
+}
+.pause-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sage-pale); flex-shrink: 0; margin-top: 6px; }
+.pause-content {}
+.pause-name { font-family: var(--serif); font-size: .95rem; color: var(--ink); margin-bottom: .2rem; }
+.pause-desc { font-size: .8rem; color: var(--taupe); line-height: 1.6; font-style: italic; font-family: var(--serif); }
+
+/* CTA (calm, editorial) */
+.exp-cta { margin-top: 0; }
+
+/* RIGHT: map + context */
+.exp-context {
+  display: flex; flex-direction: column;
+}
+.exp-map-wrap {
+  flex: 1; min-height: 320px; position: relative;
+  background: var(--fern);
+}
+.exp-map-wrap .leaflet-container { border-radius: 0; }
+
+/* Photos strip */
+.exp-photos {
+  padding: 1.5rem;
+  border-top: 1px solid var(--border-light);
+  background: var(--sand);
+}
+.exp-photos-label {
+  font-size: .6rem; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--bark); margin-bottom: .75rem;
+}
+.exp-photos-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.exp-photos-strip::-webkit-scrollbar { display: none; }
+.exp-photo {
+  flex: 0 0 110px; height: 75px; overflow: hidden;
+  cursor: pointer; transition: flex .3s, transform .2s;
+  position: relative;
+}
+.exp-photo:hover { flex: 0 0 140px; transform: none; }
+.exp-photo-inner {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: var(--linen); border: 1px solid var(--border-light);
+}
+.exp-photo-kw { font-size: .55rem; letter-spacing: .1em; text-transform: uppercase; color: var(--bark); text-align: center; padding: .25rem; }
+
+/* Reviews (minimal) */
+.exp-voices {
+  padding: 1.5rem;
+  border-top: 1px solid var(--border-light);
+  background: var(--stone);
+}
+.exp-voices-label {
+  font-size: .6rem; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--bark); margin-bottom: 1rem;
+}
+.voice-mini { margin-bottom: .85rem; padding-bottom: .85rem; border-bottom: 1px solid var(--border-light); }
+.voice-mini:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+.voice-mini-text {
+  font-family: var(--serif); font-style: italic;
+  font-size: .88rem; color: var(--ink-soft); line-height: 1.6; margin-bottom: .3rem;
+}
+.voice-mini-from { font-size: .7rem; color: var(--bark); }
+
+/* Pricing (calm) */
+.exp-access {
+  padding: 1.75rem 2rem;
+  border-top: 1px solid var(--border-light);
+  background: var(--linen);
+}
+.exp-access-city { font-size: .62rem; letter-spacing: .16em; text-transform: uppercase; color: var(--sage); margin-bottom: .3rem; }
+.exp-access-price { font-family: var(--serif); font-size: 2.8rem; font-weight: 400; color: var(--ink); line-height: 1; margin-bottom: .2rem; }
+.exp-access-curr { font-size: 1.2rem; vertical-align: super; color: var(--sage); margin-right: 2px; }
+.exp-access-note { font-size: .78rem; color: var(--taupe); margin-bottom: 1.25rem; font-style: italic; font-family: var(--serif); }
+.exp-access-incl { list-style: none; margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: .4rem; }
+.exp-access-incl li {
+  font-size: .82rem; color: var(--taupe);
+  display: flex; align-items: flex-start; gap: .6rem;
+  padding-bottom: .4rem; border-bottom: 1px solid var(--border-light);
+}
+.exp-access-incl li::before { content: '—'; color: var(--sage-light); font-size: .7rem; margin-top: 2px; flex-shrink: 0; }
+
+/* Photo lightbox */
+.lightbox {
+  display: none; position: fixed; inset: 0; z-index: 1000;
+  background: rgba(42,38,32,.92); align-items: center; justify-content: center;
+}
+.lightbox.open { display: flex; }
+.lightbox-inner {
+  max-width: 860px; width: 90%; aspect-ratio: 16/9;
+  background: var(--linen); position: relative;
+  display: flex; align-items: center; justify-content: center;
+}
+.lightbox-kw { font-size: .65rem; letter-spacing: .16em; text-transform: uppercase; color: var(--bark); text-align: center; }
+.lightbox-close {
+  position: absolute; top: 1rem; right: 1rem;
+  background: none; border: none; font-size: 1.2rem; color: var(--taupe); cursor: pointer;
+}
+
+/* ════════════════════════════════════════════
+   CHI SIAMO
+════════════════════════════════════════════ */
+#page-about { background: var(--stone); }
+.about-hero {
+  min-height: 45vh; display: flex; align-items: flex-end;
+  padding: 0 3rem 5rem; padding-top: 60px;
+  background: linear-gradient(160deg, #dfe8df 0%, var(--stone) 100%);
+  border-bottom: 1px solid var(--border-light);
+}
+.about-body { padding: 6rem 0; }
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6rem; align-items: start; }
+.about-text p { font-size: .97rem; color: var(--taupe); line-height: 1.88; margin-bottom: 1.25rem; }
+.about-text p strong { color: var(--ink); font-weight: 500; }
+.about-text p em { color: var(--moss); font-style: italic; font-family: var(--serif); }
+.values-block {}
+.value-row { padding: 1.5rem 0; border-bottom: 1px solid var(--border-light); display: grid; grid-template-columns: 36px 1fr; gap: 1.25rem; align-items: start; }
+.value-n { font-family: var(--serif); font-size: 1.5rem; color: var(--bark); line-height: 1; }
+.value-h { font-family: var(--serif); font-size: 1rem; color: var(--ink); margin-bottom: .3rem; }
+.value-p { font-size: .82rem; color: var(--taupe); line-height: 1.65; }
+
+/* ════════════════════════════════════════════
+   CONTATTI
+════════════════════════════════════════════ */
+#page-contact { background: var(--stone); }
+.contact-hero {
+  min-height: 40vh; display: flex; align-items: flex-end;
+  padding: 0 3rem 5rem; padding-top: 60px;
+  background: linear-gradient(160deg, #dfe8df 0%, var(--stone) 100%);
+  border-bottom: 1px solid var(--border-light);
+}
+.contact-body { padding: 6rem 0; }
+.contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6rem; }
+.contact-info p { font-size: .95rem; color: var(--taupe); line-height: 1.8; margin-bottom: 2rem; }
+.contact-detail { margin-bottom: 1.25rem; }
+.contact-detail-lbl { font-size: .62rem; letter-spacing: .18em; text-transform: uppercase; color: var(--sage); margin-bottom: .3rem; }
+.contact-detail-val { font-family: var(--serif); font-size: 1.15rem; color: var(--ink); }
+.contact-detail-val a { color: var(--moss); text-decoration: none; }
+.contact-form { display: flex; flex-direction: column; gap: 1.25rem; }
+.form-lbl { font-size: .62rem; letter-spacing: .16em; text-transform: uppercase; color: var(--taupe); display: block; margin-bottom: .35rem; }
+.form-input, .form-textarea, .form-select {
+  width: 100%; background: var(--sand); border: 1px solid var(--border);
+  padding: .8rem 1rem; font-family: var(--sans); font-size: .9rem;
+  color: var(--ink); outline: none; transition: border-color .2s;
+}
+.form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--sage); }
+.form-textarea { resize: vertical; min-height: 120px; }
+.form-select option { background: var(--sand); }
+.form-success {
+  display: none; padding: 1rem; background: rgba(106,140,106,.1);
+  border: 1px solid var(--sage-pale); color: var(--moss);
+  font-size: .85rem; font-family: var(--serif); font-style: italic;
+}
+
+/* ════════════════════════════════════════════
+   FOOTER
+════════════════════════════════════════════ */
+footer {
+  background: var(--moss-deep); color: var(--stone);
+  border-top: 1px solid rgba(42,38,32,.2);
+}
+.footer-top {
+  padding: 4rem 3rem 3rem; max-width: 1120px; margin: 0 auto;
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4rem;
+}
+.footer-wm { font-family: var(--serif); font-size: .95rem; letter-spacing: .18em; text-transform: uppercase; color: var(--stone); margin-bottom: .5rem; }
+.footer-wm em { font-style: normal; color: var(--sage-light); }
+.footer-tagline { font-family: var(--serif); font-style: italic; font-size: .85rem; color: rgba(245,242,236,.4); line-height: 1.65; }
+.footer-col-lbl { font-size: .62rem; letter-spacing: .2em; text-transform: uppercase; color: rgba(196,217,196,.6); margin-bottom: 1rem; }
+.footer-links { list-style: none; display: flex; flex-direction: column; gap: .6rem; }
+.footer-links a { font-size: .82rem; color: rgba(245,242,236,.45); text-decoration: none; cursor: pointer; transition: color .2s; }
+.footer-links a:hover { color: var(--sage-light); }
+.footer-bottom {
+  padding: 1.5rem 3rem; border-top: 1px solid rgba(245,242,236,.06);
+  max-width: 1120px; margin: 0 auto;
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+}
+.footer-copy { font-size: .72rem; color: rgba(245,242,236,.25); }
+.footer-legal { display: flex; gap: 1.5rem; }
+.footer-legal a { font-size: .72rem; color: rgba(245,242,236,.25); text-decoration: none; cursor: pointer; transition: color .2s; }
+.footer-legal a:hover { color: rgba(245,242,236,.6); }
+
+/* ════════════════════════════════════════════
+   RESPONSIVE
+════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .hero, .city-hero-section { grid-template-columns: 1fr; }
+  .hero-right, .city-hero-right { display: none; }
+  .map-layout { grid-template-columns: 1fr; min-height: auto; }
+  .city-panel { max-height: none; border-left: none; border-top: 1px solid var(--border-light); }
+  .map-col { min-height: 70vh; }
+  .featured-grid { grid-template-columns: 1fr; }
+  .featured-img-block { min-height: 320px; }
+  .exp-layout { grid-template-columns: 1fr; }
+  .exp-context { border-left: none; border-top: 1px solid var(--border-light); }
+  .about-grid, .contact-grid { grid-template-columns: 1fr; gap: 3rem; }
+  .voices-grid { grid-template-columns: 1fr 1fr; }
+  .traces-inner { grid-template-columns: 1fr; gap: 3rem; }
+  .cities-grid { grid-template-columns: repeat(2,1fr); }
+  .principles-grid { grid-template-columns: 1fr 1fr; }
+  .footer-top { grid-template-columns: 1fr 1fr; gap: 3rem; }
+}
+@media (max-width: 768px) {
+  nav { padding: 0 1.5rem; }
+  .nav-links { display: none; }
+  .wrap { padding: 0 1.5rem; }
+  .hero-left { padding: 4rem 1.5rem 4rem; }
+  .section, .section-tight { padding: 5rem 0; }
+  .statement-section, .principles-section, .movement-section, .featured-section,
+  .voices-section, .traces-section { padding: 5rem 1.5rem; }
+  .cities-grid-section, .experiences-section, .about-body, .contact-body { padding: 4rem 0; }
+  .exp-wrap { padding: 0 1.5rem; }
+  .dest-hero, .about-hero, .contact-hero { padding: 0 1.5rem 4rem; }
+  .exp-header { grid-template-columns: 40px 1fr; gap: 1rem; }
+  .exp-head-right { display: none; }
+  .exp-narrative { padding: 2rem 1.5rem; }
+  .voices-grid { grid-template-columns: 1fr; }
+  .cities-grid { grid-template-columns: 1fr 1fr; }
+  .principles-grid { grid-template-columns: 1fr; }
+  .footer-top { grid-template-columns: 1fr; gap: 2.5rem; padding: 3rem 1.5rem 2rem; }
+  .footer-bottom { padding: 1.5rem; }
+  .city-panel { max-height: none; }
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+@keyframes fadeIn  { from{opacity:0} to{opacity:1} }
+</style>
+</head>
+<body>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <div class="lightbox-inner" onclick="event.stopPropagation()">
+    <p class="lightbox-kw" id="lightbox-kw"></p>
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  </div>
+</div>
+
+<!-- ─── NAV ─── -->
+<nav id="mainNav">
+  <a class="nav-wordmark" onclick="showPage('home')">Move <em>Through</em></a>
+  <ul class="nav-links">
+    <li><a id="nav-home"         onclick="showPage('home')">Home</a></li>
+    <li><a id="nav-destinations" onclick="showPage('destinations')">Destinazioni</a></li>
+    <li><a id="nav-about"        onclick="showPage('about')">Il progetto</a></li>
+    <li><a id="nav-contact"      onclick="showPage('contact')">Contatti</a></li>
+    <li><button class="nav-access" onclick="showPage('destinations')">Inizia</button></li>
+  </ul>
+</nav>
+
+<!-- ════════════════════════════════════════════
+     HOME
+════════════════════════════════════════════ -->
+<div id="page-home" class="page active">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-left">
+      <!-- Topo lines decoration -->
+      <div class="hero-topo" aria-hidden="true">
+        <svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice">
+          <path class="topo-line" d="M-40,180 Q80,155 200,170 Q320,185 440,160 Q520,148 640,165" style="animation:none;opacity:1"/>
+          <path class="topo-line" d="M-40,250 Q80,228 200,242 Q320,257 440,232 Q520,218 640,236" style="animation:none;opacity:1"/>
+          <path class="topo-line" d="M-40,320 Q80,300 200,314 Q320,328 440,305 Q520,292 640,308" style="animation:none;opacity:1"/>
+          <path class="topo-line" d="M-40,390 Q80,372 200,386 Q320,400 440,378 Q520,365 640,380" style="animation:none;opacity:1"/>
+          <path class="topo-line" d="M-40,460 Q80,444 200,456 Q320,470 440,450 Q520,438 640,452" style="animation:none;opacity:1"/>
+          <path class="topo-line" d="M-40,530 Q80,516 200,528 Q320,540 440,522 Q520,510 640,524" style="animation:none;opacity:1"/>
+        </svg>
+      </div>
+      <div class="hero-content">
+        <div class="hero-pretitle">Guida editoriale esperienziale</div>
+        <h1 class="serif-xl">
+          Conosci le città<br>
+          <em class="hero-em italic">muovendoti.</em>
+        </h1>
+        <p class="hero-desc">Non si visita una città. Non la si consuma. La si attraversa. Move Through è un modo diverso di stare in un posto.</p>
+        <div class="hero-actions">
+          <button class="btn-moss" onclick="showPage('destinations')">Esplora le città</button>
+          <button class="btn-ghost" onclick="document.getElementById('statement').scrollIntoView({behavior:'smooth'})">Il progetto</button>
+        </div>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div class="hero-img-ph"></div>
+      <div class="img-keyword">© documentary urban photography — people passing, streets, water</div>
+      <p class="hero-img-caption">"Ogni passo è una forma di lettura. Il corpo sa cose che la mappa non dice."</p>
+      <div class="hero-scroll">
+        <div class="hero-scroll-line"></div>
+        <span class="hero-scroll-text">scorri</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATEMENT -->
+  <div class="statement-section" id="statement">
+    <div class="statement-inner">
+      <p class="statement-text r">
+        La città è il soggetto.<br>
+        Il movimento è il linguaggio.<br>
+        Il corpo è uno strumento di lettura,<br>
+        <em>non di prestazione.</em>
+      </p>
+    </div>
+  </div>
+
+  <!-- PRINCIPLES -->
+  <section class="principles-section section">
+    <div class="wrap">
+      <div class="label r">Il principio</div>
+      <h2 class="serif-lg r d1">Attraversare non è fare turismo.</h2>
+      <div class="principles-grid" style="margin-top:3.5rem">
+        <div class="principle r"><span class="p-num">01</span><div class="p-title">La città è il protagonista</div><p class="p-body">Il movimento è solo il mezzo. Non si va in città per muoversi — ci si muove per capire la città.</p></div>
+        <div class="principle r d1"><span class="p-num">02</span><div class="p-title">Zero numeri, zero metriche</div><p class="p-body">Nessuna distanza da completare, nessun ritmo da mantenere. L'esperienza non si misura — si vive.</p></div>
+        <div class="principle r d2"><span class="p-num">03</span><div class="p-title">L'audio accompagna, poi tace</div><p class="p-body">Una voce entra nei momenti giusti del percorso. Poi lascia spazio. Non spiega tutto — rivela qualcosa.</p></div>
+        <div class="principle r"><span class="p-num">04</span><div class="p-title">Il movimento è ampio</div><p class="p-body">Cammino, bici, acqua, salite, lentezza. Il mezzo giusto per ogni città e ogni esperienza — mai imposto.</p></div>
+        <div class="principle r d1"><span class="p-num">05</span><div class="p-title">Presenza, non performance</div><p class="p-body">Il corpo non è uno strumento di miglioramento. È uno strumento di scoperta — della città e di sé in movimento.</p></div>
+        <div class="principle r d2"><span class="p-num">06</span><div class="p-title">Una city guide, un accesso</div><p class="p-body">Si acquista una città. Accesso permanente. Nessun abbonamento, nessuna urgenza. Come comprare un libro.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MOVEMENT TYPES -->
+  <section class="movement-section section">
+    <div class="wrap">
+      <div class="label r">I modi di muoversi</div>
+      <h2 class="serif-lg r d1">Non sport.<br><span class="italic sage-text">Linguaggi del corpo.</span></h2>
+      <div class="movement-row" style="margin-top:3.5rem">
+        <div class="move-item"><span class="move-icon">🚶</span><div class="move-name">Cammino</div><p class="move-desc">Il passo come ritmo di lettura. Lento quanto serve, veloce quanto la città chiede.</p><div class="move-cities">Tutte le città</div></div>
+        <div class="move-item"><span class="move-icon">🏃</span><div class="move-name">Corsa leggera</div><p class="move-desc">Non per il tempo. Per sentire la città cambiare sotto i piedi.</p><div class="move-cities">8 città</div></div>
+        <div class="move-item"><span class="move-icon">🚴</span><div class="move-name">Bicicletta</div><p class="move-desc">Abbastanza lenta per notare, abbastanza rapida per connettere.</p><div class="move-cities">7 città</div></div>
+        <div class="move-item"><span class="move-icon">🚣</span><div class="move-name">Kayak / Canoa</div><p class="move-desc">La città vista dal livello dell'acqua. Una prospettiva che non esiste altrove.</p><div class="move-cities">6 città</div></div>
+        <div class="move-item"><span class="move-icon">🏄</span><div class="move-name">SUP</div><p class="move-desc">Equilibrio e silenzio. Il modo più calmo di abitare una superficie d'acqua.</p><div class="move-cities">3 città</div></div>
+        <div class="move-item"><span class="move-icon">🧗</span><div class="move-name">Salite urbane</div><p class="move-desc">Salire è un atto narrativo. Si arriva da qualche parte con una ragione.</p><div class="move-cities">5 città</div></div>
+        <div class="move-item"><span class="move-icon">🏞️</span><div class="move-name">Trail urbano</div><p class="move-desc">I margini dove la mappa finisce e la città continua, diversa.</p><div class="move-cities">5 città</div></div>
+        <div class="move-item"><span class="move-icon">🏊</span><div class="move-name">Nuoto urbano</div><p class="move-desc">Fiumi, lagune, baie. La città che si tocca invece di guardarla.</p><div class="move-cities">4 città</div></div>
+        <div class="move-item"><span class="move-icon">🧘</span><div class="move-name">Presenza lenta</div><p class="move-desc">Verde, respiro, rallentamento. In ogni guida almeno un'esperienza di presenza.</p><div class="move-cities">Tutte le città</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURED — MILANO -->
+  <section class="featured-section section">
+    <div class="wrap">
+      <div class="label r">In evidenza</div>
+      <div class="featured-grid r d1">
+        <div class="featured-img-block">
+          <div class="featured-img-inner">
+            <!-- topo overlay -->
+            <div class="feat-topo" aria-hidden="true">
+              <svg viewBox="0 0 500 540" preserveAspectRatio="xMidYMid slice">
+                <path class="feat-line" d="M-40,100 Q60,82 160,96 Q260,110 360,88 Q430,74 540,90"/>
+                <path class="feat-line" d="M-40,170 Q60,154 160,168 Q260,182 360,160 Q430,146 540,162"/>
+                <path class="feat-line" d="M-40,240 Q60,224 160,238 Q260,252 360,230 Q430,216 540,232"/>
+                <path class="feat-line" d="M-40,310 Q60,295 160,308 Q260,322 360,302 Q430,288 540,303"/>
+                <path class="feat-line" d="M-40,380 Q60,365 160,378 Q260,392 360,372 Q430,358 540,373"/>
+              </svg>
+            </div>
+          </div>
+          <div class="featured-img-label">Immagine suggerita: canal view milan navigli documentary</div>
+        </div>
+        <div class="featured-text-block">
+          <div class="label">Milano · Lombardia</div>
+          <h3 class="serif-md">Attraversare,<br><span class="italic">non visitare.</span></h3>
+          <p class="featured-subtitle">Una city guide per chi vuole capire Milano muovendosi.</p>
+          <p class="featured-body">Milano non si visita. Si abita, anche solo per un giorno. Le sue logiche si capiscono seguendo l'acqua dei Navigli, percorrendo i quartieri ai margini, salendo dove la pianura smette di essere piatta.</p>
+          <div class="featured-exp-preview">
+            <div class="fep-label">Alcune esperienze incluse</div>
+            <div class="fep-list">
+              <div class="fep-item" onclick="openCity('milano')"><span class="fep-cat">Flusso</span><span class="fep-name">Seguire l'acqua</span><span class="fep-arr">→</span></div>
+              <div class="fep-item" onclick="openCity('milano')"><span class="fep-cat">Margini</span><span class="fep-name">Muoversi ai margini</span><span class="fep-arr">→</span></div>
+              <div class="fep-item" onclick="openCity('milano')"><span class="fep-cat">Presenza</span><span class="fep-name">Verde in connessione</span><span class="fep-arr">→</span></div>
+              <div class="fep-item" onclick="openCity('milano')"><span class="fep-cat">Attraversamento</span><span class="fep-name">Camminare come un milanese</span><span class="fep-arr">→</span></div>
+            </div>
+          </div>
+          <div style="margin-top:2.5rem;display:flex;gap:.9rem;flex-wrap:wrap">
+            <button class="btn-moss" onclick="openCity('milano')">Entra in questa city guide</button>
+            <button class="btn-outline" onclick="showPage('destinations')">Tutte le città</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VOICES -->
+  <section class="voices-section section">
+    <div class="wrap">
+      <div class="label r">Chi l'ha vissuto</div>
+      <h2 class="serif-lg r d1" style="margin-bottom:3rem">Voci <em class="italic sage-text">dal percorso.</em></h2>
+      <div class="voices-grid">
+        <div class="voice-card r"><p class="voice-text">"Ho vissuto a Milano dieci anni. Non avevo mai notato come i Navigli cambino direzione. L'audio è arrivato esattamente nel momento giusto — e dopo ha taciuto."</p><div class="voice-attr">Giulia M. — Milano</div></div>
+        <div class="voice-card r d1"><p class="voice-text">"Il kayak nel porto di Venezia ha cambiato completamente il modo in cui vedo questa città. Non tornerò mai più con una mappa."</p><div class="voice-attr">Thomas K. — Berlin</div></div>
+        <div class="voice-card r d2"><p class="voice-text">"Napoli salendo verso Posillipo. La voce che descriveva il golfo mentre guardavo in giù. Non dimenticherò quel momento."</p><div class="voice-attr">Sara B. — Roma</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRACES — ENGAGEMENT LIGHT -->
+  <section class="traces-section section">
+    <div class="wrap">
+      <div class="traces-inner">
+        <div class="traces-text r">
+          <div class="label">Le tue tracce</div>
+          <h3 class="serif-md">Ogni città attraversata<br><span class="italic">lascia qualcosa.</span></h3>
+          <p class="prose" style="margin-top:1.25rem">Move Through non tiene punteggi. Tiene memoria. Le city guide che hai vissuto formano una mappa personale — non di distanze, ma di esperienze che hai scelto di fare.</p>
+          <p class="prose" style="margin-top:1rem">Nel tempo, emergono pattern: sei attratto dall'acqua, dai margini, dalle salite. Questo ti dice qualcosa — non di quanto sei allenato, ma di come leggi le città.</p>
+          <button class="btn-outline" style="margin-top:2rem" onclick="showPage('destinations')">Inizia dalla prima città</button>
+        </div>
+        <div class="traces-visual r d2">
+          <div style="font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--sage);margin-bottom:1.25rem">Esempio di diario personale</div>
+          <div class="trace-log">
+            <div class="trace-entry"><div class="trace-dot"></div><div><div class="trace-city">Milano</div><p class="trace-desc">"Ho seguito l'acqua. La darsena si è aperta all'improvviso."</p></div></div>
+            <div class="trace-entry"><div class="trace-dot" style="background:var(--bark)"></div><div><div class="trace-city">Venezia</div><p class="trace-desc">"In kayak, la città era silenziosa. Non lo sapevo che potesse esserlo."</p></div></div>
+            <div class="trace-entry"><div class="trace-dot"></div><div><div class="trace-city">Bologna</div><p class="trace-desc">"I portici all'alba. Nessuno, solo i passi."</p></div></div>
+            <div class="trace-entry"><div class="trace-dot" style="background:var(--sage-light)"></div><div><div class="trace-city">Trieste</div><p class="trace-desc">"Il Carso sopra la città. Un altro paesaggio."</p></div></div>
+          </div>
+          <p style="font-size:.75rem;color:var(--taupe);margin-top:1.25rem;font-style:italic;font-family:var(--serif)">Il tuo diario si costruisce attraverso le city guide che accedi.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-top">
+      <div><div class="footer-wm">Move <em>Through</em></div><p class="footer-tagline">Conosci le città muovendoti.</p></div>
+      <div><div class="footer-col-lbl">Navigazione</div><ul class="footer-links"><li><a onclick="showPage('home')">Home</a></li><li><a onclick="showPage('destinations')">Destinazioni</a></li><li><a onclick="showPage('about')">Il progetto</a></li><li><a onclick="showPage('contact')">Contatti</a></li></ul></div>
+      <div><div class="footer-col-lbl">Città in evidenza</div><ul class="footer-links"><li><a onclick="openCity('milano')">Milano</a></li><li><a onclick="openCity('roma')">Roma</a></li><li><a onclick="openCity('venezia')">Venezia</a></li><li><a onclick="openCity('napoli')">Napoli</a></li><li><a onclick="openCity('firenze')">Firenze</a></li></ul></div>
+    </div>
+    <div class="footer-bottom"><div class="footer-copy">© 2025 Move Through</div><div class="footer-legal"><a>Privacy</a><a>Cookie</a><a>Termini</a></div></div>
+  </footer>
+</div>
+
+<!-- ════════════════════════════════════════════
+     DESTINATIONS
+════════════════════════════════════════════ -->
+<div id="page-destinations" class="page">
+  <div class="dest-hero">
+    <div class="dest-hero-inner">
+      <div class="label">Destinazioni</div>
+      <h1 class="serif-xl" style="font-size:clamp(2.8rem,5vw,4.8rem)">L'Italia<br><em class="italic sage-text">da attraversare.</em></h1>
+      <p class="prose" style="margin-top:1.5rem">Dieci città. Ognuna con il proprio carattere e i propri modi di essere attraversata.</p>
+    </div>
+  </div>
+
+  <!-- MAP + LIST -->
+  <div class="map-layout">
+    <div class="map-col">
+      <div class="italy-svg-wrap">
+        <svg viewBox="0 55 310 500" xmlns="http://www.w3.org/2000/svg" style="width:100%;filter:drop-shadow(0 4px 24px rgba(42,38,32,.15))">
+          <path d="M95,75 L110,72 L128,76 L144,83 L150,90 L146,98 L138,104 L130,108 L128,116 L132,124 L140,129 L148,134 L152,142 L150,151 L145,158 L138,164 L132,170 L128,177 L126,185 L128,193 L132,200 L138,205 L145,210 L150,218 L152,226 L150,234 L145,241 L138,246 L132,250 L128,254 L125,261 L122,268 L120,276 L118,284 L115,290 L112,296 L110,302 L108,308 L106,314 L104,320 L102,324 L100,328 L98,332 L96,337 L94,342 L92,347 L91,353 L90,359 L89,365 L88,372 L87,379 L88,387 L90,395 L93,402 L97,408 L102,412 L108,414 L114,413 L120,410 L125,405 L128,398 L129,390 L128,382 L127,375 L126,368 L127,361 L130,355 L134,351 L139,348 L145,347 L151,348 L157,352 L162,358 L165,366 L166,373 L165,380 L163,387 L160,392 L162,397 L166,402 L172,404 L178,402 L183,397 L186,390 L187,382 L185,374 L182,367 L178,360 L174,354 L170,348 L168,341 L168,334 L170,327 L174,320 L179,315 L185,312 L191,310 L196,308 L200,305 L202,298 L200,291 L196,285 L190,280 L184,276 L178,272 L172,268 L168,262 L166,255 L166,248 L168,242 L172,237 L178,233 L184,230 L190,228 L195,225 L198,220 L198,212 L195,205 L190,200 L184,196 L178,194 L172,193 L165,193 L158,195 L152,198 L148,202 L145,195 L143,188 L142,180 L143,172 L145,165 L148,158 L152,152 L156,145 L158,138 L157,130 L154,123 L150,118 L146,112 L143,105 L142,98 L143,92 L145,86 L148,80 L150,74 L145,70 Z"
+            fill="rgba(106,140,106,0.18)" stroke="rgba(74,107,74,0.45)" stroke-width="1.3"/>
+          <path d="M94,432 L110,428 L126,427 L140,429 L152,434 L158,442 L154,451 L145,456 L133,459 L120,459 L108,456 L98,449 L92,442 Z"
+            fill="rgba(106,140,106,0.18)" stroke="rgba(74,107,74,0.45)" stroke-width="1.3"/>
+          <path d="M56,272 L66,266 L73,269 L77,276 L77,287 L73,296 L65,302 L56,305 L48,300 L44,292 L45,282 L51,275 Z"
+            fill="rgba(106,140,106,0.18)" stroke="rgba(74,107,74,0.45)" stroke-width="1.3"/>
+
+          <!-- Torino -->
+          <g class="cdot" onclick="openCity('torino')" onmouseenter="hlCity('torino')" onmouseleave="unhlCity('torino')">
+            <circle cx="112" cy="108" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:.3s"/>
+            <circle cx="112" cy="108" r="4.5" class="core"/>
+            <text x="121" y="106" class="clabel">Torino</text>
+          </g>
+          <!-- Milano -->
+          <g class="cdot" onclick="openCity('milano')" onmouseenter="hlCity('milano')" onmouseleave="unhlCity('milano')">
+            <circle cx="131" cy="103" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:0s"/>
+            <circle cx="131" cy="103" r="6.5" class="core"/>
+            <text x="140" y="101" class="clabel" style="font-size:9.5px;fill:rgba(46,74,46,.9)">Milano</text>
+          </g>
+          <!-- Venezia -->
+          <g class="cdot" onclick="openCity('venezia')" onmouseenter="hlCity('venezia')" onmouseleave="unhlCity('venezia')">
+            <circle cx="160" cy="106" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:.7s"/>
+            <circle cx="160" cy="106" r="5" class="core"/>
+            <text x="167" y="104" class="clabel">Venezia</text>
+          </g>
+          <!-- Trieste -->
+          <g class="cdot" onclick="openCity('trieste')" onmouseenter="hlCity('trieste')" onmouseleave="unhlCity('trieste')">
+            <circle cx="177" cy="101" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:1.1s"/>
+            <circle cx="177" cy="101" r="4" class="core"/>
+            <text x="183" y="99" class="clabel">Trieste</text>
+          </g>
+          <!-- Genova -->
+          <g class="cdot" onclick="openCity('genova')" onmouseenter="hlCity('genova')" onmouseleave="unhlCity('genova')">
+            <circle cx="116" cy="127" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:.4s"/>
+            <circle cx="116" cy="127" r="4.5" class="core"/>
+            <text x="98" y="125" class="clabel" text-anchor="end">Genova</text>
+          </g>
+          <!-- Bologna -->
+          <g class="cdot" onclick="openCity('bologna')" onmouseenter="hlCity('bologna')" onmouseleave="unhlCity('bologna')">
+            <circle cx="147" cy="133" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:.85s"/>
+            <circle cx="147" cy="133" r="4.5" class="core"/>
+            <text x="155" y="131" class="clabel">Bologna</text>
+          </g>
+          <!-- Firenze -->
+          <g class="cdot" onclick="openCity('firenze')" onmouseenter="hlCity('firenze')" onmouseleave="unhlCity('firenze')">
+            <circle cx="141" cy="157" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:.55s"/>
+            <circle cx="141" cy="157" r="5.5" class="core"/>
+            <text x="149" y="155" class="clabel">Firenze</text>
+          </g>
+          <!-- Roma -->
+          <g class="cdot" onclick="openCity('roma')" onmouseenter="hlCity('roma')" onmouseleave="unhlCity('roma')">
+            <circle cx="151" cy="214" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:.25s"/>
+            <circle cx="151" cy="214" r="6.5" class="core"/>
+            <text x="160" y="212" class="clabel" style="font-size:9.5px;fill:rgba(46,74,46,.9)">Roma</text>
+          </g>
+          <!-- Napoli -->
+          <g class="cdot" onclick="openCity('napoli')" onmouseenter="hlCity('napoli')" onmouseleave="unhlCity('napoli')">
+            <circle cx="166" cy="257" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:.65s"/>
+            <circle cx="166" cy="257" r="5" class="core"/>
+            <text x="174" y="255" class="clabel">Napoli</text>
+          </g>
+          <!-- Palermo -->
+          <g class="cdot" onclick="openCity('palermo')" onmouseenter="hlCity('palermo')" onmouseleave="unhlCity('palermo')">
+            <circle cx="120" cy="440" r="15" class="pulse" stroke="rgba(106,140,106,.5)" style="animation-delay:1.3s"/>
+            <circle cx="120" cy="440" r="4.5" class="core"/>
+            <text x="129" y="438" class="clabel">Palermo</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="city-panel">
+      <div class="panel-top">
+        <div class="label" style="margin-bottom:.5rem;font-size:.62rem">10 città</div>
+        <p>Passa il cursore per evidenziare sulla mappa. Clicca per attraversare.</p>
+      </div>
+      <div class="city-row" id="cli-torino" onclick="openCity('torino')" onmouseenter="hlCity('torino')" onmouseleave="unhlCity('torino')"><div class="cr-num">01</div><div class="cr-body"><div class="cr-region">Piemonte</div><div class="cr-name">Torino</div><div class="cr-modes"><span class="cr-mode">Kayak</span><span class="cr-mode">Trail</span><span class="cr-mode">Presenza</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-milano" onclick="openCity('milano')" onmouseenter="hlCity('milano')" onmouseleave="unhlCity('milano')"><div class="cr-num">02</div><div class="cr-body"><div class="cr-region">Lombardia</div><div class="cr-name">Milano</div><div class="cr-modes"><span class="cr-mode">Flusso</span><span class="cr-mode">Margini</span><span class="cr-mode">Attraversamento</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-venezia" onclick="openCity('venezia')" onmouseenter="hlCity('venezia')" onmouseleave="unhlCity('venezia')"><div class="cr-num">03</div><div class="cr-body"><div class="cr-region">Veneto</div><div class="cr-name">Venezia</div><div class="cr-modes"><span class="cr-mode">Acqua</span><span class="cr-mode">Disorientamento</span><span class="cr-mode">Alba</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-trieste" onclick="openCity('trieste')" onmouseenter="hlCity('trieste')" onmouseleave="unhlCity('trieste')"><div class="cr-num">04</div><div class="cr-body"><div class="cr-region">Friuli-VG</div><div class="cr-name">Trieste</div><div class="cr-modes"><span class="cr-mode">Acqua</span><span class="cr-mode">Confine</span><span class="cr-mode">Vento</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-genova" onclick="openCity('genova')" onmouseenter="hlCity('genova')" onmouseleave="unhlCity('genova')"><div class="cr-num">05</div><div class="cr-body"><div class="cr-region">Liguria</div><div class="cr-name">Genova</div><div class="cr-modes"><span class="cr-mode">Acqua</span><span class="cr-mode">Verticale</span><span class="cr-mode">Labirinto</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-bologna" onclick="openCity('bologna')" onmouseenter="hlCity('bologna')" onmouseleave="unhlCity('bologna')"><div class="cr-num">06</div><div class="cr-body"><div class="cr-region">Emilia-Romagna</div><div class="cr-name">Bologna</div><div class="cr-modes"><span class="cr-mode">Portici</span><span class="cr-mode">Torri</span><span class="cr-mode">Colli</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-firenze" onclick="openCity('firenze')" onmouseenter="hlCity('firenze')" onmouseleave="unhlCity('firenze')"><div class="cr-num">07</div><div class="cr-body"><div class="cr-region">Toscana</div><div class="cr-name">Firenze</div><div class="cr-modes"><span class="cr-mode">Verticale</span><span class="cr-mode">Fiume</span><span class="cr-mode">Colline</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-roma" onclick="openCity('roma')" onmouseenter="hlCity('roma')" onmouseleave="unhlCity('roma')"><div class="cr-num">08</div><div class="cr-body"><div class="cr-region">Lazio</div><div class="cr-name">Roma</div><div class="cr-modes"><span class="cr-mode">Flusso</span><span class="cr-mode">Verticale</span><span class="cr-mode">Acqua</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-napoli" onclick="openCity('napoli')" onmouseenter="hlCity('napoli')" onmouseleave="unhlCity('napoli')"><div class="cr-num">09</div><div class="cr-body"><div class="cr-region">Campania</div><div class="cr-name">Napoli</div><div class="cr-modes"><span class="cr-mode">Verticale</span><span class="cr-mode">Acqua</span><span class="cr-mode">Margini</span></div></div><div class="cr-arr">→</div></div>
+      <div class="city-row" id="cli-palermo" onclick="openCity('palermo')" onmouseenter="hlCity('palermo')" onmouseleave="unhlCity('palermo')"><div class="cr-num">10</div><div class="cr-body"><div class="cr-region">Sicilia</div><div class="cr-name">Palermo</div><div class="cr-modes"><span class="cr-mode">Acqua</span><span class="cr-mode">Mercati</span><span class="cr-mode">Verticale</span></div></div><div class="cr-arr">→</div></div>
+    </div>
+  </div>
+
+  <!-- CITY CARDS -->
+  <div class="cities-grid-section">
+    <div class="wrap">
+      <div class="label r">Tutte le destinazioni</div>
+      <div class="cities-grid">
+        <div class="city-card r" onclick="openCity('milano')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#3a5e3a,#1e3020)"><span class="city-card-ph-label">navigli canal documentary</span></div></div><div class="city-card-body"><div class="city-card-region">Lombardia</div><div class="city-card-name">Milano</div><div class="city-card-line">Navigli, margini, ritmo quotidiano.</div></div><div class="city-card-foot"><span class="city-card-exp">6 esperienze · da €12</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r d1" onclick="openCity('roma')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#5e3a1e,#3020 0a)"><span class="city-card-ph-label">tevere rome documentary street</span></div></div><div class="city-card-body"><div class="city-card-region">Lazio</div><div class="city-card-name">Roma</div><div class="city-card-line">Fiumi, colline, acqua. Una città senza fine.</div></div><div class="city-card-foot"><span class="city-card-exp">7 esperienze · da €12</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r d2" onclick="openCity('venezia')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#1e3a5e,#0a1020)"><span class="city-card-ph-label">venice canal water level documentary</span></div></div><div class="city-card-body"><div class="city-card-region">Veneto</div><div class="city-card-name">Venezia</div><div class="city-card-line">La città che si capisce solo sull'acqua.</div></div><div class="city-card-foot"><span class="city-card-exp">6 esperienze · da €14</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r d3" onclick="openCity('firenze')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#5e5a1e,#302a0a)"><span class="city-card-ph-label">florence hills arno walking documentary</span></div></div><div class="city-card-body"><div class="city-card-region">Toscana</div><div class="city-card-name">Firenze</div><div class="city-card-line">Una città che si legge dalle colline.</div></div><div class="city-card-foot"><span class="city-card-exp">5 esperienze · da €12</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r d4" onclick="openCity('napoli')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#5e2a1e,#301010)"><span class="city-card-ph-label">naples posillipo street documentary</span></div></div><div class="city-card-body"><div class="city-card-region">Campania</div><div class="city-card-name">Napoli</div><div class="city-card-line">Verticale, caotica, impossibile da ignorare.</div></div><div class="city-card-foot"><span class="city-card-exp">6 esperienze · da €12</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r" onclick="openCity('bologna')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#3a1e1e,#200a0a)"><span class="city-card-ph-label">bologna portici street morning empty</span></div></div><div class="city-card-body"><div class="city-card-region">Emilia-Romagna</div><div class="city-card-name">Bologna</div><div class="city-card-line">La città dei portici e del passo lento.</div></div><div class="city-card-foot"><span class="city-card-exp">5 esperienze · da €10</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r d1" onclick="openCity('torino')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#1e3a5e,#0a1520)"><span class="city-card-ph-label">torino po river bicycle path urban</span></div></div><div class="city-card-body"><div class="city-card-region">Piemonte</div><div class="city-card-name">Torino</div><div class="city-card-line">Geometrica, fluviale, inaspettata.</div></div><div class="city-card-foot"><span class="city-card-exp">6 esperienze · da €10</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r d2" onclick="openCity('genova')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#1e3a4e,#0a1015)"><span class="city-card-ph-label">genoa caruggi narrow street documentary</span></div></div><div class="city-card-body"><div class="city-card-region">Liguria</div><div class="city-card-name">Genova</div><div class="city-card-line">Verticale, labirintica, rivolta al mare.</div></div><div class="city-card-foot"><span class="city-card-exp">5 esperienze · da €10</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r d3" onclick="openCity('palermo')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#5e3a1e,#200f05)"><span class="city-card-ph-label">palermo market ballarò street documentary</span></div></div><div class="city-card-body"><div class="city-card-region">Sicilia</div><div class="city-card-name">Palermo</div><div class="city-card-line">Barocca, araba, normanna. Tutto insieme.</div></div><div class="city-card-foot"><span class="city-card-exp">5 esperienze · da €10</span><span class="city-card-cta">Attraversa →</span></div></div>
+        <div class="city-card r d4" onclick="openCity('trieste')"><div class="city-card-vis"><div class="city-card-vis-inner" style="background:linear-gradient(160deg,#1e3a5a,#0a1018)"><span class="city-card-ph-label">trieste molo adriatic sea wind documentary</span></div></div><div class="city-card-body"><div class="city-card-region">Friuli-VG</div><div class="city-card-name">Trieste</div><div class="city-card-line">Confine, vento, mare aperto.</div></div><div class="city-card-foot"><span class="city-card-exp">5 esperienze · da €10</span><span class="city-card-cta">Attraversa →</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-top">
+      <div><div class="footer-wm">Move <em>Through</em></div><p class="footer-tagline">Conosci le città muovendoti.</p></div>
+      <div><div class="footer-col-lbl">Navigazione</div><ul class="footer-links"><li><a onclick="showPage('home')">Home</a></li><li><a onclick="showPage('about')">Il progetto</a></li><li><a onclick="showPage('contact')">Contatti</a></li></ul></div>
+      <div><div class="footer-col-lbl">Legale</div><ul class="footer-links"><li><a>Privacy</a></li><li><a>Termini</a></li></ul></div>
+    </div>
+    <div class="footer-bottom"><div class="footer-copy">© 2025 Move Through</div><div class="footer-legal"><a>Privacy</a><a>Cookie</a></div></div>
+  </footer>
+</div>
+
+<!-- ════════════════════════════════════════════
+     CITY PAGE
+════════════════════════════════════════════ -->
+<div id="page-city" class="page">
+  <div class="city-hero-section">
+    <div class="city-hero-left">
+      <button class="city-back" onclick="showPage('destinations')">← Tutte le destinazioni</button>
+      <div class="city-hero-region" id="city-region"></div>
+      <h1 class="serif-xl" id="city-name" style="font-size:clamp(3rem,6vw,5.5rem)"></h1>
+      <p class="city-hero-tagline" id="city-tagline"></p>
+      <div class="city-hero-modes" id="city-modes"></div>
+    </div>
+    <div class="city-hero-right">
+      <div class="city-hero-right-inner" id="city-hero-bg"></div>
+      <div class="city-hero-topo" aria-hidden="true">
+        <svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice">
+          <path class="feat-line" d="M-40,80 Q80,62 200,76 Q320,90 440,68 Q520,54 640,70"/>
+          <path class="feat-line" d="M-40,155 Q80,138 200,152 Q320,166 440,144 Q520,130 640,146"/>
+          <path class="feat-line" d="M-40,230 Q80,214 200,228 Q320,242 440,220 Q520,206 640,222"/>
+          <path class="feat-line" d="M-40,305 Q80,290 200,304 Q320,318 440,296 Q520,282 640,298"/>
+          <path class="feat-line" d="M-40,380 Q80,365 200,379 Q320,393 440,371 Q520,357 640,373"/>
+        </svg>
+      </div>
+      <div class="city-hero-keyword" id="city-hero-kw"></div>
+    </div>
+  </div>
+
+  <div class="experiences-section">
+    <div class="exp-wrap">
+      <div class="label">Esperienze</div>
+      <div class="experiences-intro">
+        <p id="city-intro-text">Ogni esperienza è un capitolo. Si sceglie per come risuona, non per quanto si cammina.</p>
+      </div>
+      <div class="exp-accordion" id="exp-accordion"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-top">
+      <div><div class="footer-wm">Move <em>Through</em></div><p class="footer-tagline">Conosci le città muovendoti.</p></div>
+      <div><div class="footer-col-lbl">Navigazione</div><ul class="footer-links"><li><a onclick="showPage('destinations')">← Destinazioni</a></li><li><a onclick="showPage('contact')">Contatti</a></li></ul></div>
+      <div><div class="footer-col-lbl">Legale</div><ul class="footer-links"><li><a>Privacy</a></li><li><a>Termini</a></li></ul></div>
+    </div>
+    <div class="footer-bottom"><div class="footer-copy">© 2025 Move Through</div></div>
+  </footer>
+</div>
+
+<!-- ════════════════════════════════════════════
+     IL PROGETTO
+════════════════════════════════════════════ -->
+<div id="page-about" class="page">
+  <div class="about-hero">
+    <div style="max-width:1120px;width:100%;margin:0 auto">
+      <div class="label">Il progetto</div>
+      <h1 class="serif-xl" style="font-size:clamp(3rem,5.5vw,5rem)">Un progetto<br><em class="italic sage-text">editoriale e fisico.</em></h1>
+    </div>
+  </div>
+  <div class="about-body">
+    <div class="wrap">
+      <div class="about-grid">
+        <div class="about-text r">
+          <p>Move Through nasce da un'osservazione semplice: il modo migliore per capire dove sei è <strong>attraversarlo con il corpo</strong>. Non guardarlo da fuori, non catalogarlo, non fotografarlo.</p>
+          <p>Non siamo una piattaforma fitness. Non siamo una guida turistica. Siamo qualcosa di diverso: un compagno editoriale che porta dentro la città usando il movimento come strumento di lettura.</p>
+          <p>Ogni city guide viene costruita attraverso mesi di ricerca sul campo. Le esperienze non sono progettate a tavolino — <em>vengono vissute prima di essere scritte</em>. L'audio è realizzato da autori che conoscono le città di cui parlano.</p>
+          <p>Non è una guida turistica letta da un attore. È un racconto autentico, scritto per il momento specifico in cui lo ascolti — in movimento, nel posto giusto, nel momento giusto.</p>
+        </div>
+        <div class="r d2">
+          <div class="label">I valori</div>
+          <div>
+            <div class="value-row"><div class="value-n">1</div><div><div class="value-h">Curazione sopra abbondanza</div><p class="value-p">Poche esperienze eccellenti. Ogni city guide è un atto editoriale, non un database di luoghi.</p></div></div>
+            <div class="value-row"><div class="value-n">2</div><div><div class="value-h">Presenza sopra performance</div><p class="value-p">Il corpo non si misura. È uno strumento di scoperta della città, non di competizione con sé stessi.</p></div></div>
+            <div class="value-row"><div class="value-n">3</div><div><div class="value-h">Rallentamento intenzionale</div><p class="value-p">In ogni guida c'è almeno un'esperienza di lentezza. La città si capisce anche fermandosi nel posto giusto.</p></div></div>
+            <div class="value-row"><div class="value-n">4</div><div><div class="value-h">Modello onesto</div><p class="value-p">Una città, un accesso, un prezzo. Nessun abbonamento, nessun dark pattern. Come comprare un libro.</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>
+    <div class="footer-top">
+      <div><div class="footer-wm">Move <em>Through</em></div><p class="footer-tagline">Conosci le città muovendoti.</p></div>
+      <div><div class="footer-col-lbl">Navigazione</div><ul class="footer-links"><li><a onclick="showPage('home')">Home</a></li><li><a onclick="showPage('destinations')">Destinazioni</a></li><li><a onclick="showPage('contact')">Contatti</a></li></ul></div>
+      <div><div class="footer-col-lbl">Legale</div><ul class="footer-links"><li><a>Privacy</a></li><li><a>Termini</a></li></ul></div>
+    </div>
+    <div class="footer-bottom"><div class="footer-copy">© 2025 Move Through</div></div>
+  </footer>
+</div>
+
+<!-- ════════════════════════════════════════════
+     CONTATTI
+════════════════════════════════════════════ -->
+<div id="page-contact" class="page">
+  <div class="contact-hero">
+    <div style="max-width:1120px;width:100%;margin:0 auto">
+      <div class="label">Contatti</div>
+      <h1 class="serif-xl" style="font-size:clamp(3rem,5vw,4.5rem)">Parliamo.</h1>
+      <p class="prose" style="margin-top:1.5rem">Domande, collaborazioni editoriali, proposte di nuove città.</p>
+    </div>
+  </div>
+  <div class="contact-body">
+    <div class="wrap">
+      <div class="contact-grid">
+        <div class="r">
+          <div class="contact-info"><p>Siamo un piccolo team. Rispondiamo personalmente, di solito entro quarantotto ore.</p></div>
+          <div class="contact-detail"><div class="contact-detail-lbl">Email</div><div class="contact-detail-val"><a href="mailto:ciao@movethrough.it">ciao@movethrough.it</a></div></div>
+          <div class="contact-detail" style="margin-top:1.25rem"><div class="contact-detail-lbl">Sede</div><div class="contact-detail-val">Milano, Italia</div></div>
+          <div class="contact-detail" style="margin-top:1.25rem"><div class="contact-detail-lbl">Proponi una città</div><p style="font-size:.88rem;color:var(--taupe);margin-top:.3rem;line-height:1.7;font-style:italic;font-family:var(--serif)">Hai una città che dovremmo attraversare? Scrivici. Leggiamo tutto.</p></div>
+        </div>
+        <div class="r d2">
+          <form class="contact-form" onsubmit="submitForm(event)">
+            <div><label class="form-lbl">Nome</label><input class="form-input" type="text" placeholder="Il tuo nome"></div>
+            <div><label class="form-lbl">Email</label><input class="form-input" type="email" placeholder="nome@email.it"></div>
+            <div><label class="form-lbl">Motivo</label>
+              <select class="form-select">
+                <option>Informazioni sul prodotto</option>
+                <option>Collaborazione editoriale</option>
+                <option>Proposta nuova città</option>
+                <option>Altro</option>
+              </select>
+            </div>
+            <div><label class="form-lbl">Messaggio</label><textarea class="form-textarea" placeholder="Scrivi qui…"></textarea></div>
+            <button type="submit" class="btn-moss">Invia</button>
+            <div class="form-success" id="form-success">Messaggio ricevuto. Ti risponderemo presto.</div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>
+    <div class="footer-top">
+      <div><div class="footer-wm">Move <em>Through</em></div><p class="footer-tagline">Conosci le città muovendoti.</p></div>
+      <div><div class="footer-col-lbl">Navigazione</div><ul class="footer-links"><li><a onclick="showPage('home')">Home</a></li><li><a onclick="showPage('destinations')">Destinazioni</a></li><li><a onclick="showPage('about')">Il progetto</a></li></ul></div>
+      <div><div class="footer-col-lbl">Legale</div><ul class="footer-links"><li><a>Privacy</a></li><li><a>Termini</a></li></ul></div>
+    </div>
+    <div class="footer-bottom"><div class="footer-copy">© 2025 Move Through</div></div>
+  </footer>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   CITY DATA
+═══════════════════════════════════════════════ */
+const CITIES = {
+  milano: {
+    name:'Milano', region:'Lombardia',
+    tagline:'Non si visita. Si attraversa, anche solo per un giorno.',
+    bgGradient:'linear-gradient(160deg,#3a5e3a 0%,#1a2e1a 70%)',
+    imgKw:'milan navigli canal documentary walking',
+    modes:['Flusso','Margini urbani','Attraversamento','Presenza'],
+    price:12,
+    experiences:[
+      {
+        title:'Seguire l\'acqua',
+        subtitle:'I Navigli come struttura nascosta della città',
+        category:'Flusso',
+        narrative:`Milano aveva un sistema idrico che ne definiva la forma — canali, chiuse, darsene. Oggi ne restano le tracce. Questo percorso non segue la strada più rapida: segue la logica dell'acqua, che si sposta per ragioni diverse da quelle delle automobili e dei pedoni. Dalla darsena verso la periferia ovest, il carattere dei quartieri cambia insieme alla direzione del canale. È un modo di capire come si costruisce una città prima che esistessero i piani regolatori.`,
+        audio:`"Qui il canale piega verso est. I milanesi lo chiamano ancora la darsena, anche se il porto non esiste da decenni. La memoria delle città si nasconde nei nomi."`,
+        practical:{duration:'intorno alle 2–3 ore',distance:'circa 12–18 km',modes:'Bicicletta · Cammino · Corsa leggera'},
+        pauses:[
+          {name:'Bar Basso',desc:'Una pausa nel bar degli aperitivi di Brera — non per il Negroni sbagliato, ma per il ritmo lento del tardo pomeriggio milanese.'},
+          {name:'Lungo la darsena',desc:'Il punto in cui il canale si allarga. Ci si può fermare a osservare il traffico dell\'acqua, quasi assente, e quello delle persone, costante.'},
+          {name:'Libreria Gogol & Company',desc:'Una libreria indipendente di Brera che invita a sostare — si entra senza intenzione e si esce con un libro.'}
+        ],
+        photoKws:['milan navigli canal early morning','milan darsena water reflection','milan bici portobello'],
+        voices:[
+          {text:'"Ho vissuto a Milano dieci anni. Non avevo mai notato come i Navigli cambino direzione. L\'audio è arrivato esattamente nel momento giusto."',from:'Giulia M.'},
+          {text:'"La bici sui Navigli alle sette di mattina. Una città diversa da quella che conoscevo."',from:'Luca F.'}
+        ],
+        included:['Audio-guida narrativa in sei momenti chiave','Mappa del percorso per uso offline','Varianti per bici e cammino'],
+        route:{center:[45.455,9.177],zoom:14,color:'#6A8C6A',coords:[[45.4504,9.1718],[45.4517,9.1752],[45.4534,9.1783],[45.4558,9.181],[45.4578,9.183],[45.4602,9.1843],[45.4625,9.181],[45.4641,9.1758],[45.4662,9.1712]],start:'Darsena',end:'Naviglio Grande'}
+      },
+      {
+        title:'Muoversi ai margini',
+        subtitle:'La periferia come lettura alternativa del centro',
+        category:'Margini urbani',
+        narrative:`Ogni città ha dei margini dove il tessuto urbano si allenta e diventa onesto. A Milano questi margini si trovano a NoLo, a Greco, a Lambrate, a Dergano. Non sono periferia nel senso deteriore — sono le zone dove la città smette di recitare e diventa sé stessa. Questo percorso le attraversa senza cercare nulla di specifico: si tratta di camminare dentro la transizione, nei quartieri che cambiano forma ogni anno, nelle corti che resistono.`,
+        audio:`"Ogni città ha dei margini dove il tessuto si allenta. Qui si capisce come una città cresce davvero — non per progetto, ma per accumulo."`,
+        practical:{duration:'intorno alle 2.5–3.5 ore',distance:'circa 15–20 km',modes:'Cammino · Bicicletta'},
+        pauses:[
+          {name:'Fondazione Prada — Bar Luce',desc:'Non per la mostra: per il bar disegnato da Wes Anderson, che appartiene alla città più di quanto sembri.'},
+          {name:'Mercato Comunale di Moncucco',desc:'Un mercato di quartiere nella zona di Porta Romana. Una sosta nel ritmo quotidiano di una Milano che non fa notizia.'}
+        ],
+        photoKws:['milan NoLo street documentary','milan lambrate industrial zone','milan suburban architecture'],
+        voices:[
+          {text:'"Avevo sempre evitato quei quartieri. Attraversarli a piedi ha cambiato la mappa mentale che avevo della città."',from:'Marco C.'},
+          {text:'"I murales a Loreto, i cantieri a Greco, i bar con le insegne anni Ottanta. Una Milano che non fotografo."',from:'Elena R.'}
+        ],
+        included:['Audio-guida narrativa in cinque momenti','Mappa con segnalazioni di spazi temporanei','Note sui quartieri in trasformazione'],
+        route:{center:[45.485,9.218],zoom:13,color:'#6A8C6A',coords:[[45.492,9.2238],[45.4895,9.2198],[45.487,9.2165],[45.4845,9.213],[45.4822,9.2098],[45.4798,9.2065],[45.4775,9.203],[45.4752,9.1998]],start:'NoLo',end:'Lambrate'}
+      },
+      {
+        title:'Camminare come un milanese',
+        subtitle:'Il ritmo quotidiano della città',
+        category:'Attraversamento',
+        narrative:`Il modo in cui si cammina dice qualcosa di dove si è. A Milano si cammina con uno scopo, a passo deciso, senza guardare le vetrine — si attraversa. Questo percorso usa il centro non per le attrazioni ma per il suo ritmo: da Brera verso il Duomo, poi verso Porta Romana, nelle ore in cui la città lavora. Non c'è nessun luogo da raggiungere. C'è un modo di stare nel presente di una città.`,
+        audio:`"I milanesi camminano con uno scopo. Non guardano le vetrine — attraversano. È una forma di rispetto verso il tempo degli altri."`,
+        practical:{duration:'intorno alle 1.5–2 ore',distance:'circa 7–10 km',modes:'Cammino'},
+        pauses:[
+          {name:'Piazza Mentana',desc:'Un quadrato quasi nascosto tra la Darsena e il centro. Un posto per sedersi e osservare chi passa senza essere osservati.'},
+          {name:'Libreria Verso',desc:'In zona Porta Romana: una libreria indipendente che invita alla lentezza.'}
+        ],
+        photoKws:['milan people walking street documentary','milan piazza morning commuters','milan brera narrow street'],
+        voices:[
+          {text:'"È il percorso che faccio ogni mattina per andare al lavoro, ma con una prospettiva completamente diversa."',from:'Andrea P.'},
+          {text:'"Sentire una voce descrivere il passo milanese mentre cammino mi ha fatto cambiare ritmo."',from:'Sofia B.'}
+        ],
+        included:['Audio-guida narrativa in quattro momenti','Mappa del percorso centrale','Orari consigliati per il ritmo autentico'],
+        route:{center:[45.464,9.19],zoom:14,color:'#6A8C6A',coords:[[45.4718,9.188],[45.47,9.1885],[45.4683,9.189],[45.4668,9.1895],[45.4654,9.19],[45.464,9.1904],[45.4625,9.1902],[45.4612,9.1898]],start:'Brera',end:'Porta Romana'}
+      },
+      {
+        title:'Verde in connessione',
+        subtitle:'Parchi, spazi verdi e micro-movimento come cura',
+        category:'Presenza',
+        narrative:`Un percorso che non chiede di arrivare da nessuna parte. Collega i polmoni verdi di Milano — Parco Sempione, i giardini di Porta Venezia, i Giardini della Guastalla — usando il movimento lento come mezzo per rallentare e ricalibrarsi. Non è una camminata per fare esercizio: è una camminata per tornare a sentirsi presenti. Si fanno pause. Si respira. Si osserva cosa succede quando la città rallenta.`,
+        audio:`"Il parco urbano non è una via di fuga dalla città — è il suo sistema immunitario. Viene qui chi sa che ha bisogno di tornare lento."`,
+        practical:{duration:'intorno alle 1.5–2.5 ore',distance:'circa 5–8 km',modes:'Cammino consapevole · Micro-movimento'},
+        pauses:[
+          {name:'Parco Sempione — Chiosco del Castello',desc:'Un punto di sosta che invita alla pausa — non per consumare, ma per stare un momento fermi a guardare.'},
+          {name:'Giardini della Guastalla',desc:'Uno dei giardini più antichi di Milano. L\'acqua centrale, le carpe, il silenzio nel mezzo della città.'}
+        ],
+        photoKws:['milan parco sempione people sitting documentary','milan giardini guastalla water quiet','milan green urban space slow'],
+        voices:[
+          {text:'"L\'unica volta che mi sono seduta su una panchina a Milano senza guardare il telefono. Strana e bellissima."',from:'Chiara V.'},
+          {text:'"La Guastalla. Non sapevo che esistesse. Dieci minuti a piedi da casa."',from:'Roberto M.'}
+        ],
+        included:['Audio-guida meditativa in cinque momenti','Indicazioni per pause di mobilità','Mappa dei parchi connessi'],
+        route:{center:[45.47,9.174],zoom:14,color:'#6A8C6A',coords:[[45.4725,9.172],[45.471,9.1738],[45.4698,9.1758],[45.4688,9.1778],[45.468,9.1802],[45.4674,9.1825],[45.4672,9.185]],start:'Parco Sempione',end:'Giardini Guastalla'}
+      }
+    ]
+  },
+
+  roma: {
+    name:'Roma', region:'Lazio',
+    tagline:'Una città che non finisce mai di cominciare.',
+    bgGradient:'linear-gradient(160deg,#5e3a1e 0%,#2a150a 70%)',
+    imgKw:'rome tevere river documentary pedestrian',
+    modes:['Flusso','Verticale','Attraversamento','Acqua','Presenza'],
+    price:12,
+    experiences:[
+      {title:'Seguire il Tevere',subtitle:'Il fiume come spina dorsale della città',category:'Flusso',narrative:`Il Tevere è la vera asse di Roma. Prima della città c'era il fiume — e capire Roma dal suo fiume significa vederla con occhi diversi. Questo percorso lo segue da Prati fino all'Isola Tiberina, leggendo la città dalle sue rive. In canoa il punto di vista si abbassa radicalmente: i muraglioni diventano scenografia, i ponti diventano portali temporali. A piedi si legge la storia delle banchine — di come Roma ha cercato di ignorare il suo fiume e del fiume che ha resistito.`,audio:`"Vista dal fiume, Roma perde la sua grandiosità e diventa quasi intima. I muraglioni proteggono la città dall'acqua — ma anche l'acqua dalla città."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 8–14 km',modes:'Cammino · Canoa'},pauses:[{name:'Lungotevere dei Mellini',desc:'Un tratto di riva dove il rumore della città si attenua. Si può stare fermi a guardare l\'acqua passare.'},{name:'Isola Tiberina',desc:'L\'isola nel mezzo del fiume. Un posto fuori dal tempo — ospedali da tremila anni, passeggiate di duemila.'}],photoKws:['rome tevere documentary water level','rome isola tiberina quiet','rome lungotevere walking people'],voices:[{text:'"Ho preso una canoa e per mezz\'ora Roma non esisteva più. Poi ho girato e c\'era tutta."',from:'Anna S.'},{text:'"Il tevere a piedi alle sei del mattino è una città diversa."',from:'Paolo G.'}],included:['Audio-guida in cinque momenti','Info noleggio canoe convenzionati','Mappa dei punti di accesso al fiume'],route:{center:[41.904,12.47],zoom:13,color:'#6A8C6A',coords:[[41.9148,12.4657],[41.9102,12.4665],[41.9058,12.4672],[41.9012,12.4682],[41.8968,12.4695],[41.8925,12.471],[41.8882,12.4725]],start:'Prati',end:'Isola Tiberina'}},
+      {title:'Le colline',subtitle:'Salire per capire dove si è',category:'Verticale',narrative:`Roma è una città verticale che si finge piatta. Questo percorso affronta tre delle sette colline — Aventino, Celio, Palatino — non per i monumenti, ma per le quote. Ogni colle ha una vocazione diversa: il Celio è del silenzio, l'Aventino dell'esclusività, il Palatino del potere. La città si legge diversamente dal punto in cui sali. E dall'alto, si capisce perché qui è stata fondata una civiltà.`,audio:`"Salire a Roma è sempre un atto narrativo. Si arriva da qualche parte con una ragione. Il colle non è uno sfondo — è il punto di vista."`,practical:{duration:'intorno alle 3–4 ore',distance:'circa 10–14 km',modes:'Cammino · Corsa leggera · Salite'},pauses:[{name:'Giardino degli Aranci',desc:'Sull\'Aventino: un terrazzo naturale su Roma. Un posto per stare fermi a capire la posizione della città nel mondo.'},{name:'Villa Celimontana',desc:'Un parco quasi deserto tra il Celio e il Circo Massimo. Il silenzio in mezzo al centro.'}],photoKws:['rome aventino giardino aranci view documentary','rome celio quiet street park','rome palatino landscape'],voices:[{text:'"Dal Giardino degli Aranci ho capito come funziona la città. Non avevo mai visto Roma così."',from:'Marta D.'},{text:'"Il Celio di mattina. Vuoto, verde, irreale."',from:'James K.'}],included:['Audio-guida in sei momenti','Mappe degli accessi alle colline','Note sulle viste panoramiche'],route:{center:[41.882,12.482],zoom:14,color:'#6A8C6A',coords:[[41.874,12.478],[41.8758,12.4818],[41.8778,12.4852],[41.8802,12.4882],[41.8828,12.4905],[41.8855,12.4922],[41.8878,12.493]],start:'Aventino',end:'Palatino'}},
+      {title:'Trastevere — San Giovanni',subtitle:'Un attraversamento, non un itinerario',category:'Attraversamento',narrative:`Non si tratta di vedere Trastevere o San Giovanni. Si tratta di attraversarli — di usare queste zone come tratti di un percorso che non ha una meta turistica, ma un senso di movimento. Il vicolo come corridoio. La piazza come respiro. Il quartiere come trama. Si cammina nel tessuto della città senza cercare la foto, la vista, il punto di arrivo. Si attraversa.`,audio:`"Roma ha un problema con il tempo: non sa stare in un'epoca sola. Ogni strada è un palinsesto — sopra il moderno, sotto il barocco, sotto ancora il medievale."`,practical:{duration:'intorno alle 2.5–3.5 ore',distance:'circa 8–11 km',modes:'Cammino'},pauses:[{name:'Piazza di Santa Maria in Trastevere',desc:'Non per la basilica: per la fontana, per chi ci siede intorno, per il ritmo della piazza nelle ore calme.'},{name:'Libreria Altroquando',desc:'Una libreria indipendente storica di Trastevere. Si entra senza urgenza.'}],photoKws:['rome trastevere street documentary walking','rome via dei coronari vicolo','rome san giovanni neighbourhood'],voices:[{text:'"Ho attraversato Trastevere almeno venti volte. Non avevo mai davvero guardato come si passa da un quartiere all\'altro."',from:'Claudia F.'},{text:'"La voce ha smesso di parlare proprio quando ero nel vicolo più bello. Scelta perfetta."',from:'Felix H.'}],included:['Audio-guida in cinque momenti','Percorso nei vicoli meno frequentati','Orari consigliati'],route:{center:[41.892,12.473],zoom:14,color:'#6A8C6A',coords:[[41.8892,12.4652],[41.8882,12.4672],[41.8875,12.4698],[41.887,12.4725],[41.8868,12.4752],[41.887,12.4778],[41.8875,12.4802]],start:'Trastevere',end:'San Giovanni'}},
+      {title:'Verde storico',subtitle:'Rallentare nel verde collinare di Roma',category:'Presenza',narrative:`Villa Borghese, il Pincio, Villa Ada — Roma ha un sistema di verde collinare che non ha equivalenti in Europa. Non sono parchi: sono ambienti sopravvissuti. Questo percorso li attraversa lentamente, con pause, con attenzione al paesaggio costruito e naturale insieme. Non si va per vedere le ville: si va per stare nel verde che ha resistito a tutto.`,audio:`"I giardini storici di Roma non sono parchi — sono ambienti sopravvissuti all'urbanizzazione. Camminare qui è camminare in un residuo prezioso."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 6–9 km',modes:'Cammino · Micro-movimento'},pauses:[{name:'Pincio — terrazza',desc:'Un affaccio su Roma che non stanca mai. Meglio al tramonto, quando la luce cambia il colore della città.'},{name:'Casina delle Rose — Villa Borghese',desc:'Un punto di sosta nel cuore del parco. Un banco, gli alberi, il silenzio relativo.'}],photoKws:['rome villa borghese park people sitting documentary','rome pincio view','rome green urban quiet'],voices:[{text:'"Il Pincio al mattino presto. Non c\'era quasi nessuno. Sembrava un altra città."',from:'Valentina B.'},{text:'"Il verde di Roma mi aveva sempre deluso. Questo percorso mi ha fatto cambiare idea."',from:'Samuel L.'}],included:['Audio-guida meditativa','Mappa dei parchi storici','Pause di mobilità indicate'],route:{center:[41.912,12.482],zoom:14,color:'#6A8C6A',coords:[[41.9148,12.4808],[41.9135,12.4815],[41.912,12.482],[41.9105,12.4822],[41.909,12.4818],[41.9075,12.481]],start:'Pincio',end:'Villa Borghese'}}
+    ]
+  },
+
+  venezia: {
+    name:'Venezia', region:'Veneto',
+    tagline:'La città che si capisce solo sull\'acqua.',
+    bgGradient:'linear-gradient(160deg,#1e3a5e 0%,#0a1020 70%)',
+    imgKw:'venice canal rii water level kayak documentary',
+    modes:['Acqua','Attraversamento','Presenza','Disorientamento'],
+    price:14,
+    experiences:[
+      {title:'In kayak tra i canali',subtitle:'Venezia dal livello dell\'acqua',category:'Acqua',narrative:`Venezia in kayak è un'altra città. I rii minori, i canali di servizio, i fondali — una prospettiva che nessun turista a piedi può vedere. Da qui capisci che Venezia non è costruita sull'acqua: è costruita con l'acqua. L'acqua non è lo sfondo — è la struttura. I ponti, visti da sotto, sono archi che danno forma allo spazio. Il livello dell'acqua è il livello della verità.`,audio:`"Da qui capisci che Venezia non è costruita sull'acqua — è costruita con l'acqua. L'acqua è parte della struttura, non lo sfondo."`,practical:{duration:'intorno alle 2.5–3.5 ore',distance:'circa 8–12 km',modes:'Kayak · SUP'},pauses:[{name:'Fondamenta della Misericordia',desc:'Un punto lungo il canale dove la città rallenta. Ci si può fermare a osservare senza sentirsi in mezzo al flusso.'},{name:'Riva degli Schiavoni — lato acqua',desc:'Vista dall\'acqua: il lungomare prende un significato diverso quando si è al livello della laguna.'}],photoKws:['venice kayak rii minor water level','venice canal documentary low angle','venice bridge reflection water'],voices:[{text:'"Il kayak sotto il Ponte di Rialto. Non dimenticherò quella prospettiva."',from:'Thomas K.'},{text:'"Per la prima volta a Venezia senza sentirmi un turista."',from:'Claire M.'}],included:['Audio-guida in cinque momenti','Info noleggio kayak convenzionati','Mappa dei rii navigabili'],route:{center:[45.437,12.335],zoom:14,color:'#6A8C6A',coords:[[45.4358,12.3268],[45.4365,12.329],[45.4372,12.3315],[45.438,12.334],[45.4388,12.3365],[45.4395,12.339],[45.4402,12.3415],[45.441,12.3438]],start:'Stazione',end:'Arsenale'}},
+      {title:'Attraversare a piedi',subtitle:'Da sestiere a sestiere, senza mappa',category:'Disorientamento',narrative:`Venezia a piedi è disorientante per definizione. Questo percorso usa il disorientamento come strumento — un attraversamento che va da Cannaregio a Dorsoduro seguendo solo la logica della città, non quella turistica. Perdersi a Venezia ha la sua grammatica. La città è costruita per confonderti — e poi per rivelare qualcosa che non avresti trovato cercando. Si cammina senza destinazione, si arriva da qualche parte.`,audio:`"Perdersi a Venezia ha la sua grammatica. La città è costruita per confonderti — e poi per rivelare qualcosa che non avresti trovato cercando."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 6–9 km',modes:'Cammino'},pauses:[{name:'Campo Santa Margherita',desc:'Il campo più vivo di Venezia nelle ore ordinarie. Non quello più fotografato — quello più abitato.'},{name:'Libreria Acqua Alta',desc:'Una libreria-luogo, più che una libreria-negozio. Si entra per sostare.'}],photoKws:['venice cannaregio street documentary people','venice dorsoduro campo quiet','venice narrow calle walking'],voices:[{text:'"Mi sono perso tre volte. Ogni volta ho trovato qualcosa di più bello."',from:'Marco R.'},{text:'"Venezia senza mappa è finalmente Venezia."',from:'Anna T.'}],included:['Audio-guida in sei momenti','Percorso nei sestieri meno frequentati'],route:{center:[45.44,12.328],zoom:14,color:'#6A8C6A',coords:[[45.4468,12.3188],[45.4452,12.3212],[45.4438,12.3238],[45.4422,12.3262],[45.4408,12.3285],[45.4395,12.3308],[45.4382,12.333]],start:'Cannaregio',end:'Dorsoduro'}},
+      {title:'Il verde nascosto',subtitle:'Orti, corti e giardini nei sestieri interni',category:'Presenza',narrative:`Venezia ha dei giardini nascosti. Non i Giardini della Biennale, non i grandi spazi aperti. Orti privati visibili dai ponti, corti alberate, giardini di palazzi lasciati aperti. Un percorso lento che li cerca, usando il verde come pretesto per rallentare. In una città sull'acqua, un albero è una dichiarazione di intenzione.`,audio:`"In una città sull'acqua, un giardino è un miracolo di zoning. Ogni albero è una dichiarazione di intenzione. Cercali — ci sono."`,practical:{duration:'intorno alle 1.5–2 ore',distance:'circa 4–6 km',modes:'Cammino lento · Micro-movimento'},pauses:[{name:'Orto del convento di Sant\'Alvise',desc:'Un giardino quasi invisibile nel sestiere di Cannaregio. Si intravede dal ponte — se si sa dove guardare.'},{name:'Corte dell\'Orso',desc:'Una corte alberata nel centro di Venezia. Un posto fuori dal flusso turistico.'}],photoKws:['venice garden hidden courtyard quiet','venice tree garden documentary','venice orto sestiere green'],voices:[{text:'"Non sapevo che esistessero alberi così a Venezia. Li ho cercati e ho trovato anche altro."',from:'Sofia C.'},{text:'"Il verde di Venezia è un segreto. Questo percorso me lo ha rivelato."',from:'Henrik P.'}],included:['Audio-guida meditativa','Mappa dei giardini non turistici'],route:{center:[45.432,12.322],zoom:15,color:'#6A8C6A',coords:[[45.4328,12.3218],[45.4335,12.3232],[45.434,12.3248],[45.4345,12.3262]],start:'Orti interni',end:'Giardini nascosti'}}
+    ]
+  },
+
+  firenze:{name:'Firenze',region:'Toscana',tagline:'Una città che si legge dalle colline.',bgGradient:'linear-gradient(160deg,#5e5a1e,#2a280a)',imgKw:'florence arno river walking documentary hills',modes:['Flusso','Verticale','Attraversamento','Presenza'],price:12,experiences:[{title:'Lungo l\'Arno',subtitle:'Il fiume come asse della città',category:'Flusso',narrative:`L'Arno attraversa Firenze da ovest a est. I ponti non sono solo attraversamenti: sono punti di vista. Ogni ponte ha una sua prospettiva sulla città che non esiste da nessun'altra parte. Questo percorso li usa tutti — segue il fiume da Porta al Prato alla Biblioteca Nazionale, leggendo la città attraverso le sue rive e i suoi lungarni.`,audio:`"I ponti di Firenze non sono attraversamenti — sono punti di vista. Ogni ponte ha una sua prospettiva sulla città che non esiste da nessun'altra parte."`,practical:{duration:'intorno alle 1.5–2.5 ore',distance:'circa 8–12 km',modes:'Corsa leggera · Bicicletta · Cammino'},pauses:[{name:'Ponte alle Grazie',desc:'Il meno fotografato dei ponti di Firenze. Un posto per fermarsi a guardare la città da una prospettiva diversa.'},{name:'Lungo l\'Arno — sponda sud',desc:'La riva meno percorsa, più silenziosa. Si cammina con la città alla sinistra e il fiume alla destra.'}],photoKws:['florence arno river bridge documentary','florence lungarno walking people','florence ponte vecchio from water level'],voices:[{text:'"Correre lungo l\'Arno all\'alba. I ponti che si riflettono nell\'acqua. Firenze senza folla."',from:'Lucia R.'},{text:'"L\'audio al Ponte Santa Trinita. Mi sono fermata cinque minuti senza muovermi."',from:'Marie D.'}],included:['Audio-guida in quattro momenti','Mappa dei lungarni','Varianti per corsa e bici'],route:{center:[43.769,11.248],zoom:14,color:'#6A8C6A',coords:[[43.7702,11.2288],[43.7695,11.234],[43.7688,11.239],[43.7682,11.244],[43.7678,11.2492],[43.7675,11.2545],[43.7672,11.2598]],start:'Porta al Prato',end:'Biblioteca Nazionale'}},{title:'Salire a San Miniato',subtitle:'La prospettiva che cambia la città',category:'Verticale',narrative:`Per capire un sistema pianificato bisogna uscirne. Firenze è progettata secondo la logica rinascimentale dell'orizzontale — e per capirla davvero bisogna salire. San Miniato al Monte, il Piazzale Michelangelo, e i punti meno frequentati sulle colline intorno. Non per la vista. Per capire la proporzione, la misura, il rapporto tra costruito e naturale.`,audio:`"Firenze si capisce dall'alto — perché la sua logica è orizzontale, rinascimentale. Per capire un sistema pianificato bisogna uscirne."`,practical:{duration:'intorno alle 2.5–3.5 ore',distance:'circa 8–11 km',modes:'Cammino · Corsa · Salite'},pauses:[{name:'San Miniato al Monte — sagrato',desc:'Non per la basilica: per il silenzio e la vista sulle colline. Meglio all\'ora in cui è ancora fresco.'},{name:'Rose Garden — Giardino delle Rose',desc:'Un terrazzo fiorito tra il Piazzale e San Miniato. Spesso vuoto — pochissimi lo conoscono.'}],photoKws:['florence san miniato hill view documentary','florence oltrarno hills path walking','florence city panorama from above documentary'],voices:[{text:'"La salita a San Miniato all\'alba. La voce che descriveva il rapporto tra città e collina mentre sudavo. Perfetto."',from:'David M.'},{text:'"Il Giardino delle Rose alle otto del mattino. Sembrava mio."',from:'Francesca L.'}],included:['Audio-guida in cinque momenti','Mappa delle salite','Viste panoramiche meno note'],route:{center:[43.763,11.265],zoom:14,color:'#6A8C6A',coords:[[43.7648,11.2538],[43.7632,11.257],[43.7618,11.2602],[43.7605,11.2635],[43.7592,11.2668],[43.758,11.2702]],start:'Piazzale Michelangelo',end:'San Miniato al Monte'}},{title:'Boboli e respiro',subtitle:'Verde storico come spazio di presenza',category:'Presenza',narrative:`Il Giardino di Boboli, le Cascine, il Giardino dei Semplici. Firenze ha un sistema di verde storico straordinario — non parchi nel senso moderno, ma giardini progettati come sistemi di pensiero. I giardini rinascimentali sono l'opposto dei giardini romantici: natura controllata, razionale. Camminare qui è camminare dentro il pensiero di qualcuno.`,audio:`"I giardini rinascimentali sono l'opposto dei giardini romantici: natura progettata, razionale. Camminare qui è camminare nel pensiero di qualcuno."`,practical:{duration:'intorno alle 1.5–2.5 ore',distance:'circa 4–7 km',modes:'Cammino lento · Micro-movimento'},pauses:[{name:'Kaffeehaus di Boboli',desc:'Un chiosco storico nel cuore del giardino. Una pausa autentica in uno spazio fuori dal tempo.'},{name:'Il laghetto di Boboli',desc:'Il punto più silenzioso del giardino. Un posto per stare fermi qualche minuto.'}],photoKws:['florence boboli garden documentary morning quiet','florence giardino semplici green','florence cascine park people slow'],voices:[{text:'"Non ero mai entrata a Boboli senza sentirmi una turista. Questa volta era diverso."',from:'Elena S.'},{text:'"Il giardino dei Semplici. Sconosciuto. Meraviglioso."',from:'Lars P.'}],included:['Audio-guida meditativa','Accesso orari parchi','Pause indicate'],route:{center:[43.764,11.249],zoom:14,color:'#6A8C6A',coords:[[43.7648,11.2488],[43.764,11.2498],[43.763,11.2505],[43.762,11.251],[43.761,11.2512]],start:'Boboli',end:'Le Cascine'}}]},
+
+  napoli:{name:'Napoli',region:'Campania',tagline:'Caotica, verticale, impossibile da ignorare.',bgGradient:'linear-gradient(160deg,#5e2a1e,#2a0f0a)',imgKw:'naples posillipo gulf documentary street',modes:['Verticale','Acqua','Attraversamento','Presenza'],price:12,experiences:[{title:'Salire verso Posillipo',subtitle:'La città verticale sul mare',category:'Verticale',narrative:`Napoli è una città verticale — il mare in basso, le colline in alto, i quartieri che scalano la pendenza. Vista dall'alto, Napoli sembra sempre sul punto di scivolare nel mare. Forse è per questo che ci vive con tanta intensità — sa di essere precaria, e ne è orgogliosa. Questo percorso sale verso Posillipo e il Vomero, cercando i punti da cui la città e il Golfo si mostrano insieme.`,audio:`"Vista dall'alto, Napoli sembra sempre sul punto di scivolare nel mare. Forse è per questo che ci vive con tanta intensità — sa di essere precaria, e ne è orgogliosa."`,practical:{duration:'intorno alle 3–4 ore',distance:'circa 9–13 km',modes:'Cammino · Salite urbane'},pauses:[{name:'Belvedere di Posillipo',desc:'Un punto sulla città che non è fotografabile — o meglio, è fotografabile ma la foto non rende. Va vissuto.'},{name:'Lungomare di Mergellina',desc:'Scendendo dalla collina: il punto in cui la città riprende il suo ritmo di mare.'}],photoKws:['naples posillipo view documentary','naples vomero salita street steps','naples gulf panorama from above'],voices:[{text:'"Non ero mai salita a Posillipo a piedi. La voce che descriveva il golfo mentre arrivavo in cima — indimenticabile."',from:'Sara B.'},{text:'"Napoli dall\'alto è un\'altra Napoli."',from:'Federico N.'}],included:['Audio-guida in cinque momenti','Mappa delle salite','Belvedere meno noti'],route:{center:[40.84,14.232],zoom:13,color:'#6A8C6A',coords:[[40.8378,14.2488],[40.8398,14.2462],[40.8418,14.2435],[40.8438,14.2408],[40.8458,14.238],[40.8478,14.2352],[40.8498,14.2322]],start:'Mergellina',end:'Posillipo'}},{title:'I Quartieri Spagnoli',subtitle:'La densità come esperienza',category:'Attraversamento',narrative:`I Quartieri Spagnoli sono l'esperienza urbana più intensa d'Italia. Un attraversamento che non va verso nessuna meta specifica — solo dentro la densità, la verticalità, il rumore, la luce tra i palazzi. Non c'è spazio per non essere presenti. I Quartieri sono progettati per contenere — le persone, la vita, il calore — e attraversarli a piedi è sentire questa contenimento.`,audio:`"I Quartieri Spagnoli sono progettati per contenere — contenere le persone, la vita, il calore. Non c'è spazio per non essere presenti."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 5–7 km',modes:'Cammino'},pauses:[{name:'Piazza del Gesù Nuovo',desc:'L\'uscita dai Quartieri verso il centro storico. Un respiro nella piazza, prima o dopo la densità.'},{name:'Sfogliatella lungo il percorso',desc:'Non un posto specifico: uno dei forni dei Quartieri che apre la mattina. La pausa è nell\'atto.'}],photoKws:['naples quartieri spagnoli street documentary density','naples vicoli narrow street people','naples spanish quarters laundry view'],voices:[{text:'"Avevo paura dei Quartieri Spagnoli. Attraversarli con questa guida ha cambiato tutto."',from:'Charlotte M.'},{text:'"La luce che filtra tra i palazzi alle undici del mattino. Impossibile da descrivere."',from:'Gianluca P.'}],included:['Audio-guida in quattro momenti','Percorso vicoli interni','Note orari consigliati'],route:{center:[40.836,14.252],zoom:15,color:'#6A8C6A',coords:[[40.8368,14.2562],[40.836,14.2545],[40.8352,14.2528],[40.8345,14.2512],[40.8338,14.2495]],start:'Quartieri nord',end:'Quartieri sud'}},{title:'Lungomare e acqua',subtitle:'Il mare come estensione della città',category:'Acqua',narrative:`Il lungomare di Napoli è uno dei più belli d'Europa — e i napoletani lo usano davvero. Non è un'attrattività turistica: è un'estensione dello spazio abitativo. Di mattina si nuota, di sera si passeggia, di notte si dorme. Questo percorso lo attraversa di corsa e trova i punti di accesso all'acqua — i lidos storici, le pietre piatte, i posti dove la città e il mare si toccano.`,audio:`"I napoletani e il mare hanno un rapporto di parentela diretta. Non è una risorsa turistica — è un'estensione dello spazio abitativo."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 8–12 km',modes:'Corsa leggera · Nuoto · Cammino'},pauses:[{name:'Lido Mappatella',desc:'Un lido storico sul lungomare. Non glamour — autentico. L\'acqua e la città che coesistono.'},{name:'Villa Comunale — fontana',desc:'Un punto di sosta verde nel mezzo del lungomare. I bambini, i cani, il rumore del mare.'}],photoKws:['naples lungomare caracciolo documentary people','naples sea swimming urban','naples castel dell ovo water documentary'],voices:[{text:'"Correre sul Caracciolo con il Vesuvio alle spalle. Una delle cose più belle che abbia mai fatto."',from:'Georgia P.'},{text:'"Il nuoto a Mergellina. L\'acqua del golfo. Napoli sullo sfondo."',from:'Hans R.'}],included:['Audio-guida in quattro momenti','Info lidos storici','Mappa del lungomare'],route:{center:[40.83,14.218],zoom:13,color:'#6A8C6A',coords:[[40.8278,14.2488],[40.8268,14.2458],[40.8258,14.2428],[40.8248,14.2398],[40.824,14.2368],[40.8232,14.2338]],start:'Caracciolo',end:'Mergellina'}},{title:'I Camaldoli',subtitle:'Rallentare sopra la città',category:'Presenza',narrative:`Il bosco dei Camaldoli è il polmone verde di Napoli — una foresta urbana che quasi nessuno conosce. È il contrario della città: silenzioso, lento, verticale per le cime degli alberi invece che per i palazzi. Salire ai Camaldoli è uscire da Napoli per capire Napoli — vedere dove si trova, cosa la circonda, da dove viene tutta quella densità.`,audio:`"Il bosco dei Camaldoli è il contrario di Napoli: silenzioso, lento, verticale per le cime degli alberi invece che per i palazzi."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 5–8 km',modes:'Cammino · Micro-movimento'},pauses:[{name:'Belvedere dei Camaldoli',desc:'Il punto più alto — la vista si apre sulla città e sul golfo. Un posto per stare fermi cinque minuti.'},{name:'Sentiero interno al bosco',desc:'Non c\'è un posto specifico: è il bosco stesso. Si cammina senza meta e si torna diversi.'}],photoKws:['naples camaldoli forest urban documentary','naples bosco verde belvedere','naples gulf view green hills'],voices:[{text:'"Non sapevo che a Napoli esistesse un posto così silenzioso."',from:'Isabelle F.'},{text:'"Il bosco e poi la discesa verso la città. Due mondi."',from:'Antonio V.'}],included:['Audio-guida meditativa','Mappa del bosco','Pause indicate'],route:{center:[40.875,14.218],zoom:14,color:'#6A8C6A',coords:[[40.8748,14.2215],[40.874,14.2228],[40.8732,14.224],[40.8724,14.2252],[40.8716,14.2262]],start:'Camaldoli',end:'Belvedere'}}]},
+
+  bologna:{name:'Bologna',region:'Emilia-Romagna',tagline:'La città dei portici e del passo lento.',bgGradient:'linear-gradient(160deg,#3a1e1e,#1a0a0a)',imgKw:'bologna portici street morning documentary',modes:['Portici','Verticale','Presenza','Attraversamento'],price:10,experiences:[{title:'Sotto i portici',subtitle:'38 km di percorso coperto',category:'Attraversamento',narrative:`Bologna ha 38 km di portici — più che qualsiasi altra città al mondo. I portici di Bologna sono una forma di urbanistica della solidarietà: la città ha deciso che il marciapiede è coperto, che il passaggio è garantito indipendentemente dal cielo. Camminare sotto i portici è capire un principio di convivenza. Questo percorso li usa come sistema di lettura della città.`,audio:`"I portici di Bologna sono una forma di urbanistica della solidarietà. La città ha deciso che il marciapiede è coperto — che il passaggio è garantito indipendentemente dal cielo."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 7–10 km',modes:'Cammino'},pauses:[{name:'Libreria Modo Infoshop',desc:'Una libreria indipendente con un\'identità precisa. Una sosta che dice qualcosa sulla città.'},{name:'Portici di San Luca — inizio',desc:'Il punto dove iniziano i portici che salgono alla basilica. Non bisogna salire: basta stare qui qualche minuto.'}],photoKws:['bologna portici street morning walking documentary','bologna arches architecture people','bologna via independenza portici empty'],voices:[{text:'"Ho capito Bologna solo quando ho camminato sotto i portici senza andare da nessuna parte."',from:'Marta G.'},{text:'"La voce che descriveva i portici come solidarietà urbana. Ho riletto la città."',from:'Johannes K.'}],included:['Audio-guida in cinque momenti','Percorso portici storici e moderni'],route:{center:[44.494,11.343],zoom:15,color:'#6A8C6A',coords:[[44.4978,11.3428],[44.4958,11.342],[44.4938,11.3412],[44.4918,11.3408],[44.4898,11.3405],[44.4878,11.3408],[44.4858,11.3415]],start:'Piazza Maggiore',end:'San Luca'}},{title:'Salire alle torri',subtitle:'Bologna medievale verticale',category:'Verticale',narrative:`Le torri di Bologna sono una competizione pietrificata. Non erano fortezze — erano messaggi: siamo ricchi, siamo potenti, guardate in su. Questo percorso le cerca, le circonda, le salita dove possibile, e legge la città dall'alto. Oggi rimangono in poche decine — erano più di cento.`,audio:`"Le torri di Bologna non erano difensive — erano comunicazione. L'altezza era un messaggio: siamo ricchi, siamo potenti, guardate in su."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 5–8 km',modes:'Cammino · Salite urbane'},pauses:[{name:'Due Torri — piazza di base',desc:'Il punto da cui le torri si guardano meglio. Si può stare qui qualche minuto senza entrare da nessuna parte.'},{name:'Caffè storico vicino',desc:'Nei pressi delle Due Torri, qualche bar apre la mattina presto. Una sosta nel ritmo della città.'}],photoKws:['bologna due torri asinelli towers documentary','bologna medieval street tower','bologna skyline historic'],voices:[{text:'"Non avevo mai pensato a quanto fosse verticale Bologna nel Medioevo."',from:'Roberto P.'},{text:'"Salire sulla Torre degli Asinelli al mattino presto. La città da sopra."',from:'Claire V.'}],included:['Audio-guida in quattro momenti','Accesso torri visitabili','Mappa torri superstiti'],route:{center:[44.494,11.347],zoom:15,color:'#6A8C6A',coords:[[44.4948,11.3468],[44.4942,11.3455],[44.4938,11.344],[44.4935,11.3425]],start:'Due Torri',end:'Torri medievali'}},{title:'I colli bolognesi',subtitle:'Verde e respiro sopra la città',category:'Presenza',narrative:`I colli bolognesi sono visibili da quasi tutta la città. Bologna vista dall'alto è rossastra — i tetti di cotto, i mattoni, i portici. Un colore caldo. Una città che sembra fatta per essere abitata. Questo percorso sale verso i colli non per fare sport — per capire dove si trova la città, come è stata pensata, cosa la circonda.`,audio:`"Bologna vista dall'alto è rossastra — i tetti di cotto, i mattoni, i portici. È un colore caldo. È una città che sembra fatta per essere abitata."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 6–10 km',modes:'Cammino · Micro-movimento'},pauses:[{name:'Parco dei Cedri',desc:'Un piccolo parco collinare poco frequentato. Un posto per stare fermi a guardare la città dall\'alto.'},{name:'Osteria dei colli',desc:'Non un luogo specifico: una delle osterie nei colli che apre a pranzo. Una sosta nel ritmo della campagna bolognese.'}],photoKws:['bologna colli hills view city documentary','bologna san luca path walking green','bologna panorama from hills sunset'],voices:[{text:'"Non ero mai salita sui colli. La vista su Bologna dalla collina è diversa da qualsiasi altra."',from:'Silvia C.'},{text:'"La discesa verso la città mentre la voce descriveva i mattoni rossi dall\'alto."',from:'Pierre M.'}],included:['Audio-guida meditativa','Mappa sentieri collinari','Pause indicate'],route:{center:[44.489,11.352],zoom:14,color:'#6A8C6A',coords:[[44.4888,11.352],[44.4905,11.3545],[44.4922,11.357],[44.494,11.3595],[44.4958,11.3618]],start:'Porta Saragozza',end:'Colli'}}]},
+
+  torino:{name:'Torino',region:'Piemonte',tagline:'Geometrica, fluviale, inaspettatamente bella.',bgGradient:'linear-gradient(160deg,#1e3a5e,#0a1520)',imgKw:'torino po river bicycle path documentary',modes:['Flusso','Attraversamento','Verticale','Acqua','Presenza'],price:10,experiences:[{title:'Lungo il Po',subtitle:'Il grande fiume come spina dorsale',category:'Flusso',narrative:`Il Po attraversa Torino in modo maestoso. È largo, lento, fiancheggiato da parchi. Pedalare o correre lungo le sue rive è uscire dal ritmo urbano senza uscire dalla città — un'altra velocità, un altro respiro. Il Po non è lo sfondo di Torino: è il motivo per cui Torino è qui.`,audio:`"Il Po di Torino è silenzioso rispetto alla città — è un'altra velocità, un altro respiro. Pedalare lungo le sue rive è uscire dal ritmo urbano senza uscire dalla città."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 12–18 km',modes:'Bicicletta · Corsa leggera · Kayak'},pauses:[{name:'Parco del Valentino — rive',desc:'Non il parco intero: le rive del Po nel parco. Un posto per fermarsi e guardare il fiume.'},{name:'Murazzi — lungo Po',desc:'Il tratto di riva che nei decenni passati era il centro della vita notturna. Di giorno, è quasi silenzioso.'}],photoKws:['torino po river bicycle path documentary','torino valentino park river','torino po riverbank people'],voices:[{text:'"Il Po a Torino è il posto dove respiro."',from:'Luca F.'},{text:'"In kayak sul Po: la città da un\'angolazione che non immaginavo."',from:'Eva K.'}],included:['Audio-guida in quattro momenti','Mappa ciclabile lungo il Po','Info kayak sul fiume'],route:{center:[45.065,7.695],zoom:13,color:'#6A8C6A',coords:[[45.0728,7.672],[45.0695,7.6778],[45.0662,7.6838],[45.0628,7.6898],[45.0595,7.6958],[45.0562,7.7018],[45.0528,7.7078]],start:'Valentino',end:'Moncalieri'}},{title:'La griglia sabauda',subtitle:'La città geometrica da abitare',category:'Attraversamento',narrative:`Torino è la città più razionale d'Italia — progettata con rigore sabaudo, a scacchiera. La geometria può essere poetica. Le strade sono dritte — ma la vita che ci scorre dentro non lo è per niente. Questo attraversamento usa la griglia come strumento di lettura, camminando le diagonali e i viali che strutturano la città.`,audio:`"Torino è la prova che la geometria può essere poetica. Le strade sono dritte — ma la vita che ci scorre dentro non lo è per niente."`,practical:{duration:'intorno alle 2.5–3.5 ore',distance:'circa 8–11 km',modes:'Cammino · Bicicletta'},pauses:[{name:'Piazza Vittorio Veneto',desc:'La piazza più grande di Torino. Meglio all\'ora dell\'aperitivo — quando la città scende a occupare lo spazio.'},{name:'Libreria indipendente in centro',desc:'Torino ha una tradizione libraria forte. Una delle librerie indipendenti del centro — una sosta nel tessuto culturale della città.'}],photoKws:['torino viale boulevard tree lined documentary','torino piazza castello morning','torino street grid urban documentary'],voices:[{text:'"Ho camminato le diagonali di Torino seguendo la logica della guida. La città ha preso un senso diverso."',from:'Marina R.'},{text:'"I portici di Torino non finiscono mai. È quasi ipnotico."',from:'Stefan N.'}],included:['Audio-guida in cinque momenti','Mappa della città razionale'],route:{center:[45.07,7.685],zoom:14,color:'#6A8C6A',coords:[[45.0808,7.6638],[45.0778,7.6698],[45.0748,7.6758],[45.0718,7.6818],[45.0688,7.6878],[45.0658,7.6938]],start:'Piazza Castello',end:'Porta Palazzo'}},{title:'Superga',subtitle:'Salire sopra la pianura padana',category:'Verticale',narrative:`La collina di Torino è il contrappunto naturale alla città pianeggiante. Dall'alto di Superga, la pianura padana sembra infinita. Torino è il primo punto fisso nell'immensità orizzontale — e da qui lo si capisce davvero. Un trail che sale dalla città attraverso boschi e sentieri.`,audio:`"Dall'alto di Superga, la pianura padana sembra infinita. Torino è il primo punto fisso nell'immensità orizzontale."`,practical:{duration:'intorno alle 3–4 ore',distance:'circa 10–15 km',modes:'Trail · Cammino · Corsa'},pauses:[{name:'Sassi — inizio salita',desc:'Il quartiere a est di Torino da cui inizia la salita. Si può prendere anche la cremagliera — ma salire a piedi dice cose diverse.'},{name:'Terrazza di Superga',desc:'Non la basilica: la terrazza fuori. La pianura da un lato, le Alpi dall\'altro, Torino in basso.'}],photoKws:['torino superga hill view documentary','torino collina forest path trail','torino pianura padana panorama from above'],voices:[{text:'"La cremagliera una volta. Il sentiero una volta. La seconda volta era un\'altra esperienza."',from:'Andrea M.'},{text:'"La pianura padana dall\'alto. Non avevo capito quanto sia piatta davvero."',from:'Nadia F.'}],included:['Audio-guida in quattro momenti','Mappa sentieri collinari','Info per il ritorno'],route:{center:[45.072,7.755],zoom:13,color:'#6A8C6A',coords:[[45.0688,7.7218],[45.0712,7.7278],[45.0738,7.7338],[45.0765,7.7398],[45.0792,7.7458],[45.0818,7.7518]],start:'Sassi',end:'Superga'}}]},
+
+  genova:{name:'Genova',region:'Liguria',tagline:'Verticale, labirintica, rivolta al mare.',bgGradient:'linear-gradient(160deg,#1e3a4e,#0a1015)',imgKw:'genoa caruggi narrow street documentary light',modes:['Acqua','Verticale','Labirinto','Presenza'],price:10,experiences:[{title:'I caruggi',subtitle:'Il labirinto come esperienza urbana',category:'Attraversamento',narrative:`I caruggi di Genova sono uno dei sistemi urbani più densi e disorientanti d'Italia. Nei caruggi non c'è un piano — c'è solo il passo successivo. È una città costruita per chi sa dove va, non per chi cerca indicazioni. Questo percorso usa il disorientamento come strumento: si entra senza mappa e si cammina fino a uscire da qualche parte.`,audio:`"Nei caruggi non c'è un piano — c'è solo il passo successivo. È una città costruita per chi sa dove va, non per chi cerca indicazioni."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 4–7 km',modes:'Cammino'},pauses:[{name:'Focacceria storica',desc:'Nei caruggi esistono focaccerie storiche aperte dal mattino. Una sosta non come turisti — come persone che passano.'},{name:'Portici di piazza Caricamento',desc:'Il punto in cui i caruggi incontrano il porto. La transizione tra la città densa e l\'acqua aperta.'}],photoKws:['genoa caruggi narrow street documentary light','genoa vicoli historic center dark light','genoa street dense urban documentary'],voices:[{text:'"Mi sono perso cinque volte. Era il punto."',from:'Kevin H.'},{text:'"I caruggi al mattino presto: silenziosi, diversi, quasi vuoti."',from:'Roberta C.'}],included:['Audio-guida in cinque momenti','Percorso guidato nel labirinto'],route:{center:[44.408,8.931],zoom:15,color:'#6A8C6A',coords:[[44.4098,8.9298],[44.4092,8.931],[44.4086,8.9322],[44.408,8.9334],[44.4074,8.9346],[44.4068,8.9358]],start:'Via del Campo',end:'Centro storico'}},{title:'Le creuze',subtitle:'Salire verso le alture',category:'Verticale',narrative:`Le creuze di Genova sono più antiche delle strade. Sono il sistema di connessione originario tra il porto e le alture — sentieri selciati, ripidi, che salgono verso i forti. Salirle è camminare in un tempo diverso. La città si trasforma a ogni curva: dal porto al centro, dal centro ai giardini, dai giardini ai boschi.`,audio:`"Le creuze di Genova sono più antiche delle strade. Salirle è camminare in un tempo diverso — prima che ci fossero le automobili, prima che ci fossero le strade."`,practical:{duration:'intorno alle 3–4 ore',distance:'circa 8–12 km',modes:'Cammino · Salite · Trail'},pauses:[{name:'Villa Durazzo Pallavicini — ingresso',desc:'I giardini storici di Pegli, a ovest di Genova. Una sosta nel verde romantico che poche guide menzionano.'},{name:'Belvedere dei forti',desc:'Il sistema di forti sopra Genova offre viste rare sulla città e sul mare. Un punto per stare fermi.'}],photoKws:['genoa creuze path climbing hillside documentary','genoa fort belvedere view sea','genoa salita historic path urban'],voices:[{text:'"Le creuze mi hanno mostrato una Genova che non sapevo esistesse."',from:'Philippe M.'},{text:'"La salita fa parte dell\'esperienza. Non si può fare in bici."',from:'Isabella T.'}],included:['Audio-guida in quattro momenti','Mappa delle creuze','Info sui forti visitabili'],route:{center:[44.415,8.925],zoom:14,color:'#6A8C6A',coords:[[44.4098,8.9268],[44.4118,8.9248],[44.4138,8.9228],[44.4158,8.9208],[44.4178,8.9188],[44.4198,8.9168]],start:'Centro storico',end:'Forte Sperone'}},{title:'Kayak nel porto',subtitle:'Il mare come porta della città',category:'Acqua',narrative:`Il porto di Genova è la città stessa — non un'appendice, ma il cuore. Genova non è una città sul mare: è una città del mare. Guardarla dal kayak è capire perché esiste, dove si trova, come è costruita. La città, vista dall'acqua, rivela la sua geometria più onesta.`,audio:`"Genova non è una città sul mare — è una città del mare. È una differenza sostanziale. Il porto non è un'attrattività turistica: è il motivo per cui Genova esiste."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 6–9 km',modes:'Kayak · SUP'},pauses:[{name:'Porto Antico — bordo acqua',desc:'Il punto di incontro tra la città storica e il porto rinnovato. Meglio al mattino, quando è ancora vuoto.'},{name:'Galata Museo del Mare — esterno',desc:'Non per la mostra: per la posizione. Un punto di sosta tra il porto e i caruggi.'}],photoKws:['genoa porto antico kayak water documentary','genoa harbor boat view city','genoa lanterna lighthouse sea'],voices:[{text:'"Dal kayak, Genova mi sembrava un posto completamente diverso."',from:'Marco F.'},{text:'"La Lanterna da vicino. Impossibile da dimenticare."',from:'Sarah D.'}],included:['Audio-guida in quattro momenti','Info noleggio kayak porto','Mappa zone navigabili'],route:{center:[44.407,8.93],zoom:14,color:'#6A8C6A',coords:[[44.4098,8.9238],[44.4088,8.9268],[44.4078,8.9298],[44.4068,8.9328],[44.4058,8.9358],[44.4048,8.9388]],start:'Porto Vecchio',end:'Lanterna'}}]},
+
+  palermo:{name:'Palermo',region:'Sicilia',tagline:'Barocca, araba, normanna. Tutto insieme.',bgGradient:'linear-gradient(160deg,#5e3a1e,#200f05)',imgKw:'palermo mercato ballarò street documentary morning',modes:['Attraversamento','Acqua','Verticale','Presenza'],price:10,experiences:[{title:'I mercati',subtitle:'Il sistema nervoso della città',category:'Attraversamento',narrative:`Ballarò, Vucciria, il Capo — i mercati di Palermo sono ambienti totali: visivi, sonori, olfattivi. Non sono luoghi dove si compra e si vende — sono il sistema nervoso della città. Questo attraversamento li connette, non per vedere le bancarelle, ma per stare nel ritmo più autentico di Palermo: il mattino, la voce, il mercato.`,audio:`"Il mercato di Palermo non è un luogo dove si compra e si vende — è il sistema nervoso della città. Tutto quello che vuoi sapere di Palermo lo trovi qui."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 5–7 km',modes:'Cammino'},pauses:[{name:'Bar nei mercati',desc:'Non un posto specifico: uno dei bar che aprono la mattina presto vicino ai mercati. Un caffè nel ritmo più antico della città.'},{name:'Ballarò — fondo del mercato',desc:'Il punto in cui il mercato diventa quartiere. La transizione dalla densità alla quiete.'}],photoKws:['palermo ballaro market documentary morning people','palermo mercato street vendors','palermo vucciria documentary'],voices:[{text:'"Palermo alle sette di mattina con la voce che descriveva il mercato. Indimenticabile."',from:'Giulia C.'},{text:'"Non avevo capito Palermo fino a quando non ho attraversato i mercati a piedi."',from:'Thomas L.'}],included:['Audio-guida in cinque momenti','Percorso tra i tre mercati storici','Orari migliori (mattina presto)'],route:{center:[38.113,13.36],zoom:15,color:'#6A8C6A',coords:[[38.1148,13.3598],[38.1138,13.3618],[38.1128,13.3638],[38.1118,13.3658],[38.1108,13.3678],[38.1098,13.3698]],start:'Ballarò',end:'Vucciria'}},{title:'Salire verso Monreale',subtitle:'Il trail sopra la città',category:'Verticale',narrative:`Il percorso storico che dalla Conca d'Oro sale verso Monreale attraversa una transizione straordinaria: dalla densità urbana alla campagna, fino alla cattedrale normanna sulla sommità. Salire a Monreale a piedi è capire la posizione geografica di Palermo — la città in basso, il mare oltre, i monti a protezione.`,audio:`"Salire a Monreale a piedi è capire la posizione geografica di Palermo — la città in basso, il mare oltre, i monti a protezione. Il paesaggio che ha fatto la storia siciliana."`,practical:{duration:'intorno alle 3.5–5 ore',distance:'circa 12–16 km',modes:'Trail · Cammino · Corsa'},pauses:[{name:'Belvedere sulla Conca d\'Oro',desc:'A metà salita: la Conca d\'Oro si apre sotto. Un punto per stare fermi qualche minuto.'},{name:'Sagrato del Duomo di Monreale',desc:'Non per visitare — per arrivare. Il sagrato è il punto di arrivo naturale, prima di scendere.'}],photoKws:['palermo monreale trail hill view documentary','palermo conca doro landscape','palermo hiking path sicily urban'],voices:[{text:'"La salita fa parte dell\'esperienza quanto il Duomo di Monreale."',from:'Vincenzo P.'},{text:'"Tre ore di trail e poi la cattedrale normanna. La proporzione è giusta."',from:'Hanna S.'}],included:['Audio-guida in cinque momenti','Mappa del percorso storico','Info su Monreale'],route:{center:[38.095,13.328],zoom:13,color:'#6A8C6A',coords:[[38.1108,13.3598],[38.1068,13.3558],[38.1028,13.3518],[38.0988,13.3478],[38.0948,13.3438],[38.0908,13.3398]],start:'Conca d\'Oro',end:'Monreale'}},{title:'Verde arabo e respiro',subtitle:'I giardini come spazio di presenza',category:'Presenza',narrative:`L'Orto Botanico, la Cuba, i Giardini inglesi — Palermo conserva tracce del paradiso arabo che era. I giardini arabi erano basati su un concetto opposto ai giardini europei: l'acqua al centro, non la vista. Il senso è il suono, non lo spazio. Camminare in questi giardini è capire un'altra filosofia dello stare fermo.`,audio:`"I giardini arabi erano basati su un concetto opposto ai giardini europei: l'acqua al centro, non la vista. Il senso è il suono, non lo spazio."`,practical:{duration:'intorno alle 1.5–2.5 ore',distance:'circa 4–6 km',modes:'Cammino lento · Micro-movimento'},pauses:[{name:'Orto Botanico — fontane centrali',desc:'Il punto più silenzioso dell\'Orto Botanico. Si può stare qui senza meta.'},{name:'Villa Giulia',desc:'Il giardino storico vicino all\'Orto Botanico. Quasi sempre vuoto nel tardo mattino.'}],photoKws:['palermo orto botanico garden documentary quiet','palermo villa giulia garden','palermo arab garden water documentary'],voices:[{text:'"L\'Orto Botanico di Palermo mi ha sorpreso — non sapevo fosse così bello e silenzioso."',from:'Anna M.'},{text:'"La voce che descriveva il giardino arabo mentre ero seduta sotto un albero."',from:'Carla F.'}],included:['Audio-guida meditativa','Mappa dei giardini storici','Pause indicate'],route:{center:[38.108,13.368],zoom:15,color:'#6A8C6A',coords:[[38.1088,13.3688],[38.108,13.3698],[38.1072,13.3708],[38.1064,13.3718]],start:'Orto Botanico',end:'Villa Giulia'}}]},
+
+  trieste:{name:'Trieste',region:'Friuli-Venezia Giulia',tagline:'Una città di confine, di vento e di mare.',bgGradient:'linear-gradient(160deg,#1e3a5a,#0a1018)',imgKw:'trieste molo adriatic sea wind documentary',modes:['Acqua','Attraversamento','Verticale','Presenza'],price:10,experiences:[{title:'SUP nella baia',subtitle:'Equilibrio davanti alla città',category:'Acqua',narrative:`La baia di Trieste è aperta, ampia, mossa dalla bora. Un SUP nella baia è un atto di equilibrio — fisico e visivo — con la città in posizione frontale sullo sfondo. Trieste vista dal SUP è compatta, bianca, con il castello che sovrasta. Non è una vista: è una prospettiva che dice qualcosa sulla posizione di questa città nel mondo.`,audio:`"Trieste vista dal SUP è perfetta — compatta, bianca, con il castello che sovrasta. Non è una cartolina: è una prospettiva."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 4–8 km',modes:'SUP · Kayak'},pauses:[{name:'Molo Audace',desc:'Il molo storico nel centro di Trieste. Il punto dove la città e il mare si toccano più direttamente.'},{name:'Riva 3 Novembre — bordo acqua',desc:'La passeggiata lungo il mare nel centro della città. Meglio al mattino.'}],photoKws:['trieste molo audace sea documentary','trieste baia sup water city','trieste adriatic documentary'],voices:[{text:'"Sul SUP, Trieste mi sembrava costruita apposta per essere guardata dal mare."',from:'Julia K.'},{text:'"La bora non si vede — si sente. Dal mare ancora di più."',from:'Carlo B.'}],included:['Audio-guida in tre momenti','Info noleggio SUP','Note sulla bora'],route:{center:[45.645,13.768],zoom:13,color:'#6A8C6A',coords:[[45.6478,13.7618],[45.6468,13.7658],[45.6458,13.7698],[45.6448,13.7738],[45.6438,13.7778]],start:'Molo Audace',end:'Baia'}},{title:'La città mitteleuropea',subtitle:'Attraversare i quartieri storici',category:'Attraversamento',narrative:`Trieste è una città che non si è mai decisa — italiana, austriaca, slava, mediterranea. Camminare qui è camminare in mezzo a strati di identità che non si sono mai completamente risolti. Dal Borgo Teresiano alla collina di San Giusto, la città cambia carattere ogni duecento metri.`,audio:`"Trieste è una città che ha troppi passati per avere un presente semplice. Camminare qui è camminare in mezzo a strati di identità che non si sono mai risolti."`,practical:{duration:'intorno alle 2–3 ore',distance:'circa 6–9 km',modes:'Cammino'},pauses:[{name:'Caffè degli Specchi',desc:'Un caffè storico in piazza Unità. Non per il caffè — per il rituale triestino dello stare al bar.'},{name:'Libreria Viglietti',desc:'Una libreria storica di Trieste. Una sosta nel tessuto culturale della città mitteleuropea.'}],photoKws:['trieste piazza unita documentary people','trieste borgo teresiano street walking','trieste san giusto castle hill'],voices:[{text:'"Non capivo Trieste. Questo percorso mi ha dato una struttura per leggerla."',from:'Stefan V.'},{text:'"La piazza Unità dal caffè. Il ritmo triestino è davvero diverso."',from:'Elena P.'}],included:['Audio-guida in cinque momenti','Percorso quartieri storici'],route:{center:[45.65,13.772],zoom:15,color:'#6A8C6A',coords:[[45.6548,13.7718],[45.6538,13.7738],[45.6528,13.7758],[45.6518,13.7778],[45.6508,13.7798]],start:'Borgo Teresiano',end:'San Giusto'}},{title:'Miramare e respiro',subtitle:'Verde sul mare tra storia e silenzio',category:'Presenza',narrative:`Il Castello di Miramare e il suo parco — sul promontorio tra Trieste e Miramare — offrono uno dei paesaggi più straordinari dell'Alto Adriatico. Miramare fu costruito da chi voleva scappare dalla storia — ed è il posto più bello di Trieste. Un percorso lento tra il verde e il mare.`,audio:`"Miramare fu costruito per Massimiliano d'Asburgo come rifugio dal potere. È ironico che il posto più bello di Trieste sia quello costruito da chi voleva scappare dalla storia."`,practical:{duration:'intorno alle 1.5–2.5 ore',distance:'circa 4–6 km',modes:'Cammino lento · Micro-movimento'},pauses:[{name:'Terrazza del castello',desc:'La vista sull\'Adriatico dalla terrazza. Un posto dove stare fermi senza sentirsi in colpa.'},{name:'Riva del parco — bordo mare',desc:'La riva sotto il castello. Si può scendere fino all\'acqua.'}],photoKws:['trieste miramare castle park sea documentary','trieste adriatic park walk quiet','trieste miramare landscape view'],voices:[{text:'"Il parco di Miramare in bassa stagione. Quasi deserto. Il mare e gli alberi."',from:'Marina L.'},{text:'"La voce che descriveva Massimiliano mentre guardavo il castello dall\'acqua."',from:'Peter H.'}],included:['Audio-guida meditativa','Orari del parco','Pause indicate'],route:{center:[45.694,13.715],zoom:14,color:'#6A8C6A',coords:[[45.6938,13.7178],[45.6928,13.7168],[45.6918,13.7158],[45.6908,13.7148]],start:'Miramare',end:'Parco Castello'}}]}
+};
+
+/* ═══════════════════════════════════════════════
+   LEAFLET MAP
+═══════════════════════════════════════════════ */
+let maps = {};
+function renderMap(id, routeData) {
+  if (!window.L || !routeData) return;
+  if (maps[id]) { try { maps[id].remove(); } catch(e){} }
+  delete maps[id];
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = '';
+  setTimeout(() => {
+    try {
+      const m = L.map(el, { center: routeData.center, zoom: routeData.zoom, zoomControl: false, attributionControl: true, scrollWheelZoom: false });
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '© OpenStreetMap, © CartoDB', subdomains: 'abcd', maxZoom: 19 }).addTo(m);
+      if (routeData.coords && routeData.coords.length > 1) {
+        L.polyline(routeData.coords, { color: routeData.color, weight: 8, opacity: .1, lineCap: 'round' }).addTo(m);
+        L.polyline(routeData.coords, { color: routeData.color, weight: 2.5, opacity: .85, lineCap: 'round' }).addTo(m);
+        const si = L.divIcon({ html: `<div style="width:10px;height:10px;border-radius:50%;background:${routeData.color};border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.2)"></div>`, className: '', iconAnchor: [5,5] });
+        L.marker(routeData.coords[0], { icon: si }).addTo(m).bindPopup(`<span style="font-family:'DM Sans',sans-serif;font-size:11px">${routeData.start}</span>`);
+        const ei = L.divIcon({ html: `<div style="width:12px;height:12px;border-radius:50%;background:white;border:2.5px solid ${routeData.color};box-shadow:0 1px 4px rgba(0,0,0,.2)"></div>`, className: '', iconAnchor: [6,6] });
+        L.marker(routeData.coords[routeData.coords.length-1], { icon: ei }).addTo(m).bindPopup(`<span style="font-family:'DM Sans',sans-serif;font-size:11px">${routeData.end}</span>`);
+      }
+      maps[id] = m;
+    } catch(e) { console.warn('map error', e); }
+  }, 100);
+}
+
+/* ═══════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════ */
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  const n = document.getElementById('nav-' + id);
+  if (n) n.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  Object.values(maps).forEach(m => { try { m.remove(); } catch(e){} });
+  maps = {};
+  setTimeout(initReveal, 60);
+}
+
+/* ═══════════════════════════════════════════════
+   MAP HIGHLIGHT SYNC
+═══════════════════════════════════════════════ */
+function hlCity(id) {
+  const el = document.getElementById('cli-' + id);
+  if (el) el.classList.add('lit');
+  document.querySelectorAll('.cdot').forEach(g => {
+    const oc = g.getAttribute('onclick') || '';
+    if (oc.includes("'" + id + "'")) g.classList.add('lit');
+  });
+}
+function unhlCity(id) {
+  const el = document.getElementById('cli-' + id);
+  if (el) el.classList.remove('lit');
+  document.querySelectorAll('.cdot').forEach(g => {
+    const oc = g.getAttribute('onclick') || '';
+    if (oc.includes("'" + id + "'")) g.classList.remove('lit');
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   OPEN CITY
+═══════════════════════════════════════════════ */
+function openCity(cityId) {
+  const city = CITIES[cityId];
+  if (!city) return;
+  Object.values(maps).forEach(m => { try { m.remove(); } catch(e){} });
+  maps = {};
+
+  document.getElementById('city-region').textContent = city.region;
+  document.getElementById('city-name').textContent = city.name;
+  document.getElementById('city-tagline').textContent = city.tagline;
+  document.getElementById('city-hero-bg').style.background = city.bgGradient;
+  document.getElementById('city-hero-kw').textContent = city.imgKw;
+  document.getElementById('city-modes').innerHTML = city.modes.map(m => `<span class="city-mode-pill">${m}</span>`).join('');
+
+  const acc = document.getElementById('exp-accordion');
+  acc.innerHTML = city.experiences.map((exp, i) => {
+    const mapId = `expmap-${i}`;
+    const photoKws = exp.photoKws || ['urban documentary','city walking','street people'];
+    return `<div class="exp-card" id="expc-${i}">
+      <div class="exp-header" onclick="toggleExp(${i}, '${mapId}', ${JSON.stringify(exp.route||{}).replace(/"/g,"'")})">
+        <div class="exp-n">0${i+1}</div>
+        <div>
+          <div style="font-family:var(--serif);font-size:clamp(1.2rem,2vw,1.6rem);color:var(--ink);letter-spacing:-.01em;line-height:1.2">${exp.title}</div>
+          <div style="font-size:.82rem;color:var(--taupe);margin-top:.2rem">${exp.subtitle}</div>
+        </div>
+        <div class="exp-head-right">
+          <span class="exp-cat-badge">${exp.category}</span>
+          <span class="exp-chev">▾</span>
+        </div>
+      </div>
+      <div class="exp-body">
+        <div class="exp-layout">
+          <!-- LEFT: narrative -->
+          <div class="exp-narrative">
+            <div class="exp-main-title">${exp.title}</div>
+            <div class="exp-narrative-subtitle">${exp.subtitle}</div>
+            <div class="exp-category-label">${exp.category}</div>
+
+            <p class="exp-narrative-text">${exp.narrative}</p>
+
+            <div class="exp-audio-moment">
+              <div class="exp-audio-label">
+                <div class="exp-audio-bars"><div class="ab"></div><div class="ab"></div><div class="ab"></div><div class="ab"></div><div class="ab"></div><div class="ab"></div><div class="ab"></div></div>
+                Una voce lungo il percorso
+              </div>
+              <p class="exp-audio-text">${exp.audio}</p>
+            </div>
+
+            <div class="exp-practical">
+              <div class="exp-practical-label">Note pratiche</div>
+              <div class="exp-practical-row">
+                <div class="exp-prac-item"><div class="exp-prac-key">Durata</div><div class="exp-prac-val">${exp.practical.duration}</div></div>
+                <div class="exp-prac-item"><div class="exp-prac-key">Distanza</div><div class="exp-prac-val">${exp.practical.distance}</div></div>
+                <div class="exp-prac-item"><div class="exp-prac-key">Come muoversi</div><div class="exp-prac-val">${exp.practical.modes}</div></div>
+              </div>
+            </div>
+
+            ${exp.pauses && exp.pauses.length ? `
+            <div class="exp-pause-section">
+              <div class="exp-pause-label">Dove fare una pausa</div>
+              <div class="pause-list">
+                ${exp.pauses.map(p => `<div class="pause-item"><div class="pause-dot"></div><div class="pause-content"><div class="pause-name">${p.name}</div><p class="pause-desc">${p.desc}</p></div></div>`).join('')}
+              </div>
+            </div>` : ''}
+
+            <div class="exp-cta">
+              <button class="btn-moss" onclick="event.stopPropagation()">Accedi a questa esperienza</button>
+            </div>
+          </div>
+
+          <!-- RIGHT: map + photos + voices + access -->
+          <div class="exp-context">
+            <div class="exp-map-wrap" id="${mapId}"></div>
+
+            <div class="exp-photos">
+              <div class="exp-photos-label">Immagini lungo il percorso</div>
+              <div class="exp-photos-strip">
+                ${photoKws.map(kw => `<div class="exp-photo" onclick="openLightbox('${kw}')"><div class="exp-photo-inner"><span class="exp-photo-kw">${kw}</span></div></div>`).join('')}
+              </div>
+            </div>
+
+            <div class="exp-voices">
+              <div class="exp-voices-label">Chi l'ha vissuto</div>
+              ${(exp.voices || []).map(v => `<div class="voice-mini"><p class="voice-mini-text">"${v.text}"</p><div class="voice-mini-from">${v.from}</div></div>`).join('')}
+            </div>
+
+            <div class="exp-access">
+              <div class="exp-access-city">${city.name} — City Guide</div>
+              <div class="exp-access-price"><span class="exp-access-curr">€</span>${city.price}</div>
+              <p class="exp-access-note">Accesso permanente. Nessun abbonamento. Come comprare un libro.</p>
+              <ul class="exp-access-incl">
+                ${(exp.included || []).map(item => `<li>${item}</li>`).join('')}
+                <li>Funziona offline, senza connessione</li>
+                <li>Aggiornamenti inclusi</li>
+              </ul>
+              <button class="btn-moss" style="width:100%;justify-content:center">Entra in questo capitolo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  showPage('city');
+}
+
+function toggleExp(idx, mapId, routeRaw) {
+  const card = document.getElementById('expc-' + idx);
+  const wasOpen = card.classList.contains('open');
+  document.querySelectorAll('.exp-card').forEach(c => c.classList.remove('open'));
+  if (!wasOpen) {
+    card.classList.add('open');
+    let route;
+    try {
+      const fixed = typeof routeRaw === 'string'
+        ? routeRaw.replace(/'/g, '"')
+        : JSON.stringify(routeRaw);
+      route = JSON.parse(fixed);
+    } catch(e) { route = null; }
+    if (route && route.center) {
+      setTimeout(() => renderMap(mapId, route), 120);
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   LIGHTBOX
+═══════════════════════════════════════════════ */
+function openLightbox(kw) {
+  document.getElementById('lightbox-kw').textContent = 'Parola chiave per ricerca immagine: ' + kw;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+}
+
+/* ═══════════════════════════════════════════════
+   REVEAL
+═══════════════════════════════════════════════ */
+const revObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); revObs.unobserve(e.target); }
+  });
+}, { threshold: .1, rootMargin: '0px 0px -36px 0px' });
+
+function initReveal() {
+  setTimeout(() => {
+    document.querySelectorAll('.page.active .r').forEach(el => {
+      el.classList.remove('in');
+      revObs.observe(el);
+    });
+  }, 60);
+}
+
+/* ═══════════════════════════════════════════════
+   SCROLL NAV
+═══════════════════════════════════════════════ */
+window.addEventListener('scroll', () => {
+  document.getElementById('mainNav').classList.toggle('scrolled', window.scrollY > 50);
+});
+
+/* ═══════════════════════════════════════════════
+   FORM
+═══════════════════════════════════════════════ */
+function submitForm(e) {
+  e.preventDefault();
+  const s = document.getElementById('form-success');
+  s.style.display = 'block';
+  setTimeout(() => s.style.display = 'none', 5000);
+}
+
+document.addEventListener('DOMContentLoaded', initReveal);
+</script>
+</body>
+</html>
